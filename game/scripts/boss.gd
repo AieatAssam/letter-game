@@ -54,8 +54,11 @@ func retune() -> void:
 	max_hp = roundf(cfg.hp * Save.by("spell", [.75, 1.0, 1.2, 1.4])); hp = maxf(1, roundf(max_hp * f)); show_hp = hp
 	charge_max = Save.by("spell", [48.0, 34.0, 28.0, 23.0]) * [1.0, .86, .74][stage_no]; charge = c * charge_max
 	Words.full_len = Save.by("spell", [3, 3, 4, 4]); Words.short_hit = Save.by("spell", [1.0, 1.0, .5, .25])
-	if state != "spell" or tiles.is_empty(): return
-	if Words.easy_words(_free_letters(), used).size() < 3:      # no useful word on the rack: deal a new one
+	if state == "spell": _enough()
+## After a change of challenge the letters on the rack may hold nothing long enough: deal new ones.
+func _enough() -> void:
+	if tiles.is_empty(): return
+	if Words.easy_words(_free_letters(), used).size() < 3:
 		word.clear()
 		for t in tiles: t.queue_free()
 		tiles.clear()
@@ -120,7 +123,7 @@ func _enter() -> void:
 	boss.set_meta("off", Vector3(0, from, 0))
 	if world == "thread": boss.set_meta("off", Vector3(0, bh * 1.3, 0))
 	if world == "glass": boss.set_meta("off", Vector3(0, bh * 1.2, -6))
-	await get_tree().create_timer(.5).timeout
+	await get_tree().create_timer(.5, false).timeout
 	Snd.sfx("whoosh" if world != "rift" else "thunder"); stage.cam_shake = .8
 	var tw := create_tween().set_parallel()
 	tw.tween_method(func(v: Vector3): boss.set_meta("off", v), boss.get_meta("off"), Vector3.ZERO, 1.5).set_trans(Tween.TRANS_BACK if world == "paper" else Tween.TRANS_CUBIC).set_ease(Tween.EASE_OUT)
@@ -128,7 +131,7 @@ func _enter() -> void:
 	var r := UI.ribbon(cfg.boss, minf(vs.x - 40, 980)); hud.add_child(r); r.position = Vector2((vs.x - r.size.x) * .5, vs.y * .52); UI.pop(r, .4, .4, .7)
 	var l := UI.label(cfg.boss_line, 50, UI.INK, UI.bold(), 20); l.size = Vector2(vs.x, 80); l.position = Vector2(0, r.position.y + r.size.y + 14); hud.add_child(l); UI.fit(l, vs.x - 80); UI.pop(l, .6, .4, 1.0)
 	var t := Snd.say("b_" + world)
-	await get_tree().create_timer(maxf(2.9, t * .8)).timeout
+	await get_tree().create_timer(maxf(2.9, t * .8), false).timeout
 	var o := create_tween().set_parallel(); o.tween_property(r, "modulate:a", 0.0, .25); o.tween_property(l, "modulate:a", 0.0, .25); o.tween_property(desk, "modulate:a", 1.0, .35)
 	o.chain().tween_callback(func(): r.queue_free(); l.queue_free())
 	state = "spell"
@@ -326,9 +329,9 @@ func _throw() -> void:
 		tw.tween_method(func(k: float):
 			t.position = a.lerp(c, k).lerp(c.lerp(target + Vector2(rng.randf_range(-8, 8), 0), k), k); t.scale = Vector2.ONE * (ts / t.s) * lerpf(1.0, .42, k); t.rotation = k * 5.0, 0.0, 1.0, .5).set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_IN)
 		tw.tween_callback(func(): t.hide(); Snd.sfx("tile%d" % mini(i + 1, 8), 1.3, -8); knock = minf(1.0, knock + .3))
-	await get_tree().create_timer(.52 + shots.size() * .055).timeout
+	await get_tree().create_timer(.52 + shots.size() * .055, false).timeout
 	_hit(p, w, h)
-	await get_tree().create_timer(.55 if p < 4 else .8).timeout
+	await get_tree().create_timer(.55 if p < 4 else .8, false).timeout
 	for t in shots: tiles.erase(t); t.queue_free()
 	for t in tiles:
 		if t.sewn: t.set_sewn(false); Snd.sfx("tile6")
@@ -348,7 +351,7 @@ func _throw() -> void:
 	state = "spell"
 	if thrown == 2 and not Save.d.get("dots", false) and tiles.any(func(t): return t.pips.text != ""): Save.d.dots = true; Save.put(); _msg("Letters with red dots hit harder", 2.6)
 	if thrown == 1:
-		await get_tree().create_timer(.5).timeout
+		await get_tree().create_timer(.5, false).timeout
 		if not Save.d.howl and state == "spell": Save.d.howl = true; Save.put(); Main.me.explain("howl"); return
 		_trick()
 func _hit(p: int, w: String, h: float) -> void:
@@ -379,7 +382,7 @@ func _rise() -> void:
 	tw.tween_property(self, "anger", 1.0, .3)
 	FX.scraps(stage, bhome + Vector3(0, bh * .5, .6), FX.STORM, 60, 9.0, .3, 1.6)
 	_big(["", "Rift takes the ink and the thread!", "The whole storm wakes!"][stage_no], 1.9)
-	await get_tree().create_timer(2.0).timeout
+	await get_tree().create_timer(2.0, false).timeout
 	create_tween().tween_property(self, "anger", 0.0, .5)
 	var t2 := create_tween(); t2.tween_property(desk, "position:y", 0.0, .45).set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_OUT)
 	await t2.finished
@@ -429,7 +432,7 @@ func _attack() -> void:
 	var tw := create_tween(); tw.tween_property(desk, "position:y", vs.y - slots_y + 220, .4).set_trans(Tween.TRANS_CUBIC).set_ease(Tween.EASE_IN)
 	create_tween().tween_property(self, "anger", 1.0, .5)
 	_big("Watch out!", 1.0)
-	await get_tree().create_timer(1.3).timeout
+	await get_tree().create_timer(1.3, false).timeout
 	var lv := Save.lv("run"); var n: int = [3, 4, 5, 6][lv] + (1 + stage_no if world == "rift" else 0) - (1 if lv == 0 and world == "rift" else 0)
 	var gap: float = [2.1, 1.65, 1.35, 1.12][lv] * [1.0, .94, .88][stage_no]
 	for i in n:
@@ -438,20 +441,20 @@ func _attack() -> void:
 		var L := [-1, 0, 1]
 		if k in ["low", "pillar"]:
 			L.erase(lane); L.shuffle(); L = [lane] + L.slice(0, m - 1)      # always aimed at the hero
-		if not k in Save.d.moves: Save.d.moves.append(k); _big(HELP[k], 1.5); await get_tree().create_timer(.35).timeout
+		if not k in Save.d.moves: Save.d.moves.append(k); _big(HELP[k], 1.5); await get_tree().create_timer(.35, false).timeout
 		_volley(k, L)
-		await get_tree().create_timer(gap).timeout
+		await get_tree().create_timer(gap, false).timeout
 		if lv == 3 and i == n / 2 and not over:      # Heroic: two in one breath
-			_volley("floor", [-1, 0, 1]); await get_tree().create_timer(.78).timeout
+			_volley("floor", [-1, 0, 1]); await get_tree().create_timer(.78, false).timeout
 			if over: return
-			_volley("high", [-1, 0, 1]); await get_tree().create_timer(gap).timeout
-	await get_tree().create_timer(_tele() + _fly() - gap + .7).timeout
+			_volley("high", [-1, 0, 1]); await get_tree().create_timer(gap, false).timeout
+	await get_tree().create_timer(_tele() + _fly() - gap + .7, false).timeout
 	if over: return
 	lane = 0; charge = 0; create_tween().tween_property(self, "anger", 0.0, .5)
 	var t2 := create_tween(); t2.tween_property(desk, "position:y", 0.0, .45).set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_OUT)
 	await t2.finished
 	if over: return
-	state = "spell"; _trick()
+	_enough(); state = "spell"; _trick()
 ## Moves come out of a shuffled bag, so none is forgotten and none comes three times running.
 func _next_move() -> String:
 	if Main.args.has("moves"): stage_no = int(Main.args.get("stage", "0")); rage = stage_no * .5; moves = Array(Main.args.moves.split(",")); Main.args.moves = ",".join(moves.slice(1) + [moves[0]]); return moves[0]
@@ -528,7 +531,7 @@ func _hurt() -> void:
 	if OS.has_feature("ios"): Input.vibrate_handheld(60)
 	if hearts <= 0:
 		over = true; state = "dead"; Snd.sfx("lose"); Snd.music(""); stage.wave_to(0.0, 1.2)
-		await get_tree().create_timer(1.5).timeout
+		await get_tree().create_timer(1.5, false).timeout
 		died.emit()
 func _big(t: String, secs: float) -> void:
 	var l := UI.label(t, 92, UI.CORAL, UI.bold(), 30); l.size = Vector2(vs.x, 130); l.position = Vector2(0, vs.y * .66); UI.fit(l, vs.x - 80); hud.add_child(l); UI.pop(l)
@@ -542,11 +545,11 @@ func _beaten() -> void:
 	over = true; stage.wave_to(1.06, 1.8); Snd.music(cfg.music)
 	for i in 4:
 		FX.scraps(stage, bhome + Vector3(rng.randf_range(-2, 2), bh * rng.randf_range(.3, .8), 1), FX.PAPER, 40, 7.0, .3, 1.8)
-		await get_tree().create_timer(.22).timeout
+		await get_tree().create_timer(.22, false).timeout
 	create_tween().tween_property(hero, "cheer", 1.0, .3)
 	var ft := maxf(2.2, Snd.say("f_" + world))
 	_big(cfg.freed, ft)
-	await get_tree().create_timer(ft + .5).timeout
+	await get_tree().create_timer(ft + .5, false).timeout
 	finished.emit({thrown = thrown, best = best, power = best_p, log = log})
 ## The last word: the first one Rift stole.
 func _name_round() -> void:
@@ -555,7 +558,7 @@ func _name_round() -> void:
 	for t in tiles: t.queue_free()
 	tiles.clear(); word.clear()
 	Snd.say("name"); _big("One word is left. Spell your name!", 2.6)
-	await get_tree().create_timer(2.0).timeout
+	await get_tree().create_timer(2.0, false).timeout
 	var a: Array = Array(Save.d.name.to_lower().split("")); 
 	if a.size() < 2: a = ["h", "e", "r", "o"]
 	var goal := "".join(a); var b := a.duplicate()
@@ -573,12 +576,12 @@ func _check_name() -> void:
 	var tw := create_tween(); tw.tween_interval(.5)
 	tw.tween_property(self, "sew", 1.05, 2.4); tw.tween_callback(func(): Snd.sfx("win"); stage.wave_to(1.0, 2.0))
 	tw.tween_property(self, "rift_open", 0.0, .9).set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_IN)
-	for i in 8: get_tree().create_timer(.5 + i * .3).timeout.connect(func(): Snd.sfx("tile%d" % i))
+	for i in 8: get_tree().create_timer(.5 + i * .3, false).timeout.connect(func(): Snd.sfx("tile%d" % i))
 	await tw.finished
 	for i in 5:
 		FX.scraps(stage, bhome + Vector3(rng.randf_range(-3, 3), bh * rng.randf_range(.3, .8), 1), FX.PAPER, 40, 8.0, .3, 2.0)
-		await get_tree().create_timer(.2).timeout
-	await get_tree().create_timer(.8).timeout
+		await get_tree().create_timer(.2, false).timeout
+	await get_tree().create_timer(.8, false).timeout
 	finished.emit({thrown = thrown, best = best, power = best_p, log = log})
 
 # ------------------------------------------------------------------ every frame

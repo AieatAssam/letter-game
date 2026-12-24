@@ -28,7 +28,7 @@ func _scr(p: Vector2) -> Vector2: return p * _k()
 func tap(p: Vector2) -> void: touch(p, true); touch(p, false)
 func note(s: String) -> void: print("BOT %6.1f %s" % [t, s])
 var bumps := 0; var hurts := 0; var _lb := 0; var _lh := 99
-var last := ""; var falls := int(Main.args.get("fall", "0"))
+var _sh := 0; var last := ""; var falls := int(Main.args.get("fall", "0")); var boss_falls := int(Main.args.get("bossfall", "0"))
 func _play() -> void:
 	var m := Main.me; var s: Node = m.scene
 	var now: String = (m.screen.kind if m.screen else "") + ("/" + s.state if s else "")
@@ -42,6 +42,12 @@ func _play() -> void:
 	if m.turning or wait > 0: return
 	if m.screen and is_instance_valid(m.screen):
 		wait = .8; _menu(m.screen); return
+	if Main.args.has("shift") and s is BossScene and s.state == ["attack", "spell"][_sh % 2] and _sh < 40:      # --shift : keep pausing to change the challenge
+		_sh += 1; get_tree().paused = true; var had: int = s.atk.size(); await get_tree().create_timer(3.0).timeout
+		if s.atk.size() != had: print("PAUSE LEAK %d to %d" % [had, s.atk.size()])
+		Save.d.spell_lv = [0, 3][_sh / 2 % 2]; Save.d.run_lv = Save.d.spell_lv; s.retune(); Main.me.resume_game(); wait = .5
+		if s.state == "spell": note("useful at level %d: %d" % [Save.d.spell_lv, Words.easy_words(s._free_letters(), s.used).size()])
+		return
 	if s is RunScene: _run(s)
 	elif s is BossScene: _boss(s)
 func _btns(n_: Node, out: Array) -> Array:
@@ -64,7 +70,11 @@ func _menu(sc: Screen) -> void:
 		"story", "ending":
 			if sc.kind == "ending" and sc.step == 2: note("ENDING REACHED coins %d level %d, wolf bumps %d, hurt %d" % [Save.d.coins, Save.level(), bumps, hurts]); get_tree().quit(); return
 			_press(b[-1])
-		"lose": falls -= 1; note("LOST coins %d, last run %s" % [Save.d.coins, str(Main.me.last_run).left(160)]); _press(b[0])
+		"lose":
+			if sc.data.at == "run": falls -= 1
+			else: boss_falls -= 1
+			if boss_falls <= 0: Main.args.erase("strike")
+			note("LOST coins %d, last run %s" % [Save.d.coins, str(Main.me.last_run).left(160)]); _press(b[0])
 		"pause": _press(b[0])
 		_: _press(b[-1])
 func _run(s: RunScene) -> void:
@@ -93,6 +103,7 @@ func _run(s: RunScene) -> void:
 func _boss(s: BossScene) -> void:
 	if s.over: return
 	if s.state == "attack":
+		if boss_falls > 0: return      # --bossfall=n : stand still and take the hits
 		var nx := {}      # the next thing to arrive
 		for a in s.atk: if a.t / a.dur < .97 and (nx.is_empty() or a.dur - a.t < nx.dur - nx.t): nx = a
 		if nx.is_empty(): return

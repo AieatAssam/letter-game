@@ -354,7 +354,7 @@ func _hurt(o: Dictionary) -> void:
 func _die() -> void:
 	over = true; state = "dead"; st = 0; Snd.sfx("lose"); Snd.music("")
 	stage.wave_to(0.0, 1.4)
-	await get_tree().create_timer(1.5).timeout
+	await get_tree().create_timer(1.5, false).timeout
 	died.emit()
 
 # ------------------------------------------------------------------ the story in the page
@@ -472,7 +472,7 @@ func _caught() -> void:
 	_word_back(e.w[1])
 	_after(e, true)
 func _after(e: Dictionary, ok: bool) -> void:
-	await get_tree().create_timer(.75).timeout
+	await get_tree().create_timer(.75, false).timeout
 	if ok == false:      # even an escaped creature drops the word it carried, only the letters are lost
 		won.append(e.w[1]); stage.restore(e.w[0]); stage.wave_to(_level(), 2.0)
 	if is_instance_valid(e.n): e.n.queue_free()
@@ -483,7 +483,7 @@ func _after(e: Dictionary, ok: bool) -> void:
 func _win() -> void:
 	over = true; state = "win"; Snd.sfx("win")
 	_say("The boss is on the next page!", 1.8, true)
-	await get_tree().create_timer(1.5).timeout
+	await get_tree().create_timer(1.5, false).timeout
 	finished.emit(bag)
 
 # ------------------------------------------------------------------ first steps
@@ -563,6 +563,6 @@ func _word_back(w: String) -> void:
 	for i in w.length():
 		var t := _tile(w[i], s); t.position.x = i * s; c.add_child(t); UI.pop(t, .1, .4, .55 + i * .05)
 	var tw := c.create_tween(); tw.tween_interval(2.6); tw.tween_property(c, "position:y", c.position.y - 60, .35); tw.parallel().tween_property(c, "modulate:a", 0.0, .35); tw.tween_callback(c.queue_free)
-	get_tree().create_timer(.6).timeout.connect(func(): Snd.sfx("good"))
+	get_tree().create_timer(.6, false).timeout.connect(func(): Snd.sfx("good"))
 func _wave() -> void:
 	var tw := create_tween(); tw.tween_property(hero, "throw_t", 1.0, .11).set_ease(Tween.EASE_OUT).set_trans(Tween.TRANS_SINE); tw.tween_interval(.1); tw.tween_property(hero, "throw_t", 0.0, .6)

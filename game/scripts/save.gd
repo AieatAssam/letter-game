@@ -4,7 +4,7 @@ const PATH := "user://save.json"
 const FRESH := {
 	name = "", girl = false, coins = 0, xp = 0, wolf = 0, owned = ["cape", "tunic_teal", "hat_none"],
 	cape = "cape", tunic = "tunic_teal", hat = "hat_none", unlocked = 0, cleared = [], book = {}, words = {},
-	run_lv = 1, spell_lv = 1, music = 1.0, sfx = 1.0, voice = 1.0, intro = false, finished = false, howto = false, howl = false, moves = [], best = "", retry = {},
+	run_lv = 1, spell_lv = 1, music = 1.0, sfx = 1.0, voice = 1.0, intro = false, finished = false, howto = false, howl = false, dots = false, moves = [], best = "", retry = {},
 }
 var d := {}
 func _ready() -> void:

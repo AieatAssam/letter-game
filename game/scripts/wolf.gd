@@ -127,6 +127,7 @@ func dodge(dt: float, hx: float, lane: int, rows: Array, v: float, want := INF) 
 		if at.y <= 0: at.y = 0; up = 0
 	air = at.y
 	lean = lerpf(lean, clampf((go.x - at.x) * 1.2, -1, 1), 1.0 - exp(-dt * 10.0))
+	if Main.args.has("nododge"): at = Vector3(.72, 0, .12); duck = 0      # proves that the robot does notice
 	var bad := false      # counted by the robot
 	for r in close:
 		if absf(r.dz + at.z) > .22: continue
