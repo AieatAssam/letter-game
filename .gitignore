@@ -1,0 +1,12 @@
+.godot/
+/build/
+/captures/
+/art/tmp/
+*.import.bak
+.DS_Store
+art/raw/.*.log
+.python
+tools/words/finish.py
+__pycache__/
+*.ipa
+dist/

@@ -1,0 +1,189 @@
+name: Build and publish
+on:
+  push:
+    branches: [main]
+    tags: ["v*"]
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+concurrency:
+  group: publish-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  version:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    outputs:
+      tag: ${{ steps.version.outputs.tag }}
+    steps:
+      - name: Version (vYYYY.M.D.N, N restarts each day)
+        id: version
+        if: startsWith(github.ref, 'refs/tags/v') || github.ref == 'refs/heads/main'
+        run: |
+          re='v20[0-9]{2}\.[0-9]{1,2}\.[0-9]{1,2}\.[0-9]{1,2}'
+          tags=$(git ls-remote --tags "${GITHUB_SERVER_URL}/${GITHUB_REPOSITORY}" 'v*')
+          if [[ "${GITHUB_REF}" == refs/tags/v* ]]; then
+            tag="${GITHUB_REF_NAME}"
+          else
+            tag=$(printf '%s\n' "${tags}" \
+              | awk -v sha="${GITHUB_SHA}" '$1 == sha {print $2}' \
+              | sed -nE "s|^refs/tags/(${re})(\^\{\})?$|\1|p" \
+              | sort -V \
+              | tail -n 1)
+          fi
+          if [ -z "${tag}" ]; then
+            today="v$(date -u +%Y.%-m.%-d)"
+            last=$(printf '%s\n' "${tags}" \
+              | sed -nE "s|^.*[[:space:]]refs/tags/${today//./\\.}\.([0-9]+)$|\1|p" \
+              | sort -n \
+              | tail -n 1)
+            tag="${today}.$(( ${last:-0} + 1 ))"
+          fi
+          echo "tag=${tag}" >> "$GITHUB_OUTPUT"
+
+  # Unsigned IPA for sideloading (AltStore, Sideloadly, TrollStore): those tools sign it on install.
+  ios:
+    needs: version
+    if: needs.version.outputs.tag != ''
+    runs-on: macos-latest
+    timeout-minutes: 45
+    env:
+      GODOT_VERSION: 4.8-stable
+      TEMPLATES_DIR: 4.8.stable
+    steps:
+      - uses: actions/checkout@v4
+      - name: Install Godot and export templates
+        run: |
+          base="https://github.com/godotengine/godot/releases/download/${GODOT_VERSION}"
+          curl -fsSL -o godot.zip "${base}/Godot_v${GODOT_VERSION}_macos.arm64.zip"
+          unzip -q godot.zip && ls -d Godot*.app && mv Godot*.app Godot.app 2>/dev/null || true
+          curl -fsSL -o templates.tpz "${base}/Godot_v${GODOT_VERSION}_export_templates.tpz"
+          mkdir -p "$HOME/Library/Application Support/Godot/export_templates"
+          unzip -q templates.tpz && mv templates "$HOME/Library/Application Support/Godot/export_templates/${TEMPLATES_DIR}"
+          rm godot.zip templates.tpz
+      - name: Stamp version
+        run: |
+          tag="${{ needs.version.outputs.tag }}"
+          if [[ "${tag}" =~ ^v20[0-9]+(\.[0-9]+){3}$ ]]; then tools/bump_version.sh "${tag#v}"; fi
+      - name: Import assets
+        run: Godot.app/Contents/MacOS/Godot --path game --headless --audio-driver Dummy --import
+      - name: Export Xcode project
+        run: |
+          mkdir -p build/ios
+          Godot.app/Contents/MacOS/Godot --path game --headless --audio-driver Dummy --export-release iOS
+          test -d build/ios/rift.xcodeproj
+      - name: Build unsigned IPA
+        run: |
+          cd build/ios
+          xcodebuild -project rift.xcodeproj -scheme rift -configuration Release \
+            -sdk iphoneos -destination 'generic/platform=iOS' -derivedDataPath derived \
+            CODE_SIGNING_ALLOWED=NO CODE_SIGNING_REQUIRED=NO CODE_SIGN_IDENTITY="" build
+          app=$(find derived/Build/Products/Release-iphoneos -maxdepth 1 -name '*.app' | head -n 1)
+          test -d "${app}"
+          mkdir Payload && cp -R "${app}" Payload/
+          zip -qry ../../rift-ios-unsigned.ipa Payload
+      - uses: actions/upload-artifact@v4
+        with:
+          name: ios
+          path: rift-ios-unsigned.ipa
+      - name: Attach IPA to release
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          tag="${{ needs.version.outputs.tag }}"
+          echo "Publishing release ${tag} for ${GITHUB_SHA}"
+          if gh release view "${tag}" >/dev/null 2>&1; then
+            gh release upload "${tag}" rift-ios-unsigned.ipa --clobber
+          else
+            gh release create "${tag}" rift-ios-unsigned.ipa \
+              --target "${GITHUB_SHA}" \
+              --title "${tag}" \
+              --generate-notes \
+              --latest
+          fi
+
+  # Signed iOS build, uploaded to TestFlight. Submitting it for review stays a manual step in App Store Connect.
+  # Needs the APPLE_* and ASC_* repository secrets; without them the job says so and does nothing.
+  testflight:
+    needs: version
+    if: needs.version.outputs.tag != ''
+    runs-on: xcode-27 # Apple requires the iOS 27 SDK for uploads from April 2027
+    timeout-minutes: 90
+    env:
+      GODOT_VERSION: 4.8-stable
+      TEMPLATES_DIR: 4.8.stable
+      READY: ${{ secrets.APPLE_CERTS_P12 != '' && secrets.ASC_KEY_P8 != '' }}
+    steps:
+      - name: Check for signing secrets
+        if: env.READY != 'true'
+        run: echo "::notice::No Apple signing secrets, so nothing was sent to TestFlight."
+      - uses: actions/checkout@v4
+        if: env.READY == 'true'
+      - name: Install Godot and export templates
+        if: env.READY == 'true'
+        run: |
+          base="https://github.com/godotengine/godot/releases/download/${GODOT_VERSION}"
+          curl -fsSL -o godot.zip "${base}/Godot_v${GODOT_VERSION}_macos.arm64.zip"
+          unzip -q godot.zip && ls -d Godot*.app && mv Godot*.app Godot.app 2>/dev/null || true
+          curl -fsSL -o templates.tpz "${base}/Godot_v${GODOT_VERSION}_export_templates.tpz"
+          mkdir -p "$HOME/Library/Application Support/Godot/export_templates"
+          unzip -q templates.tpz && mv templates "$HOME/Library/Application Support/Godot/export_templates/${TEMPLATES_DIR}"
+          rm godot.zip templates.tpz
+      - name: Stamp version
+        if: env.READY == 'true'
+        run: |
+          tag="${{ needs.version.outputs.tag }}"
+          if [[ "${tag}" =~ ^v20[0-9]+(\.[0-9]+){3}$ ]]; then tools/bump_version.sh "${tag#v}"; fi
+      - name: Import assets
+        if: env.READY == 'true'
+        run: Godot.app/Contents/MacOS/Godot --path game --headless --audio-driver Dummy --import
+      - name: Unlock signing certificates
+        if: env.READY == 'true'
+        env:
+          CERTS: ${{ secrets.APPLE_CERTS_P12 }}
+          CERTS_PASSWORD: ${{ secrets.APPLE_CERTS_PASSWORD }}
+          IOS_PROFILE: ${{ secrets.APPLE_IOS_PROFILE }}
+        run: |
+          umask 077
+          echo "${CERTS}" | base64 -d > "${RUNNER_TEMP}/certs.p12"
+          echo "${IOS_PROFILE}" | base64 -d > "${RUNNER_TEMP}/ios.mobileprovision"
+          keychain="${RUNNER_TEMP}/signing.keychain-db"
+          pass=$(uuidgen)
+          security create-keychain -p "${pass}" "${keychain}"
+          security set-keychain-settings -lut 7200 "${keychain}"
+          security unlock-keychain -p "${pass}" "${keychain}"
+          security import "${RUNNER_TEMP}/certs.p12" -P "${CERTS_PASSWORD}" -k "${keychain}" -T /usr/bin/codesign > /dev/null
+          rm "${RUNNER_TEMP}/certs.p12"
+          security set-key-partition-list -S apple-tool:,apple: -s -k "${pass}" "${keychain}" > /dev/null
+          security list-keychains -d user -s "${keychain}" login.keychain-db
+          echo "$(security find-identity -v "${keychain}" | tail -1)"
+      - name: Build signed iOS app
+        if: env.READY == 'true'
+        run: GODOT="${PWD}/Godot.app/Contents/MacOS/Godot" sh tools/store_build.sh ios "${RUNNER_TEMP}/ios.mobileprovision"
+      - name: Upload to TestFlight
+        if: env.READY == 'true'
+        env:
+          KEY: ${{ secrets.ASC_KEY_P8 }}
+          KEY_ID: ${{ secrets.ASC_KEY_ID }}
+          ISSUER: ${{ secrets.ASC_ISSUER_ID }}
+        run: |
+          umask 077
+          set -o pipefail
+          export API_PRIVATE_KEYS_DIR="${RUNNER_TEMP}/keys"
+          mkdir -p "${API_PRIVATE_KEYS_DIR}"
+          printf '%s\n' "${KEY}" > "${API_PRIVATE_KEYS_DIR}/AuthKey_${KEY_ID}.p8"
+          failed=0
+          for f in build/store/rift.ipa; do
+            # altool has been known to report an error and still exit 0, so read what it says too.
+            xcrun altool --upload-package "${f}" --api-key "${KEY_ID}" --api-issuer "${ISSUER}" 2>&1 | tee upload.log || failed=1
+            if grep -q "ERROR" upload.log; then failed=1; fi
+          done
+          exit "${failed}"
+      - name: Remove signing files
+        if: always() && env.READY == 'true'
+        run: |
+          security delete-keychain "${RUNNER_TEMP}/signing.keychain-db" || true
+          rm -rf "${RUNNER_TEMP}"/{certs.p12,keys,ios.mobileprovision}

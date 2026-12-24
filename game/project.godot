@@ -1,0 +1,64 @@
+config_version=5
+
+[application]
+config/name="Rift and the Storybook of Life"
+config/version="2026.12.24.1"
+config/icon="res://icon.png"
+config/use_custom_user_dir=true
+config/custom_user_dir_name="rift-storybook"
+run/main_scene="res://main.tscn"
+config/features=PackedStringArray("4.8", "Mobile")
+boot_splash/bg_color=Color(0.984, 0.945, 0.867, 1)
+boot_splash/show_image=false
+
+[autoload]
+Data="*res://scripts/data.gd"
+Save="*res://scripts/save.gd"
+Snd="*res://scripts/snd.gd"
+Words="*res://scripts/words.gd"
+
+[audio]
+general/ios/session_category=0
+
+[display]
+window/size/viewport_width=1080
+window/size/viewport_height=1080
+window/size/window_width_override=430
+window/size/window_height_override=932
+window/handheld/orientation=6
+window/stretch/mode="canvas_items"
+window/stretch/aspect="expand"
+
+[input_devices]
+pointing/emulate_mouse_from_touch=true
+pointing/emulate_touch_from_mouse=true
+
+[rendering]
+renderer/rendering_method="mobile"
+renderer/rendering_method.mobile="mobile"
+textures/vram_compression/import_etc2_astc=true
+textures/default_filters/anisotropic_filtering_level=2
+anti_aliasing/quality/msaa_3d=2
+lights_and_shadows/directional_shadow/size=2048
+lights_and_shadows/directional_shadow/size.mobile=2048
+lights_and_shadows/directional_shadow/soft_shadow_filter_quality=3
+lights_and_shadows/directional_shadow/soft_shadow_filter_quality.mobile=3
+environment/defaults/default_clear_color=Color(0.984, 0.945, 0.867, 1)
+
+[shader_globals]
+bend={"type":"vec2","value":Vector2(0,0.0011)}
+fog_col={"type":"color","value":Color(0.75,0.85,0.88,1)}
+fog_range={"type":"vec2","value":Vector2(35,95)}
+page={"type":"color","value":Color(0.985,0.962,0.918,1)}
+lead={"type":"color","value":Color(0.33,0.29,0.36,1)}
+dusk={"type":"float","value":0.0}
+colour_a={"type":"float","value":1.0}
+colour_b={"type":"float","value":1.0}
+rob_g={
+"type": "float",
+"value": 1.0
+}
+colour_wave={"type":"float","value":1000.0}
+popup={"type":"vec2","value":Vector2(62,46)}
+gtime={"type":"float","value":0.0}
+travel={"type":"float","value":0.0}
