@@ -45,7 +45,7 @@ func _title() -> void:
 	var rb := UI.ribbon("and the Storybook of Life", tw * (.92 if port else .74)); _put(rb, (tw - rb.size.x) * .5, fs * 1.10, c)
 	if born: UI.pop(rb, .6, .4, .55)
 	var by := a.end.y - 170.0; var pw := minf(560.0, a.size.x - 40)
-	var play := UI.button("Play" if Save.d.name == "" else "Carry on, %s" % Save.d.name.capitalize(), "gold", Vector2(pw, 170), func(): main.go("name") if Save.d.name == "" else main.go("map"), 72)
+	var play := UI.button("Play" if Save.d.name == "" else "Carry on, %s" % Save.d.name.capitalize(), "gold", Vector2(pw, 170), func(): main.go("name") if Save.d.name == "" else main.go("map" if Save.d.intro or Save.d.howto or Save.d.unlocked > 0 else "story"), 72)
 	var names := ["i_cape", "i_book", "i_gear"]; var to := ["shop", "book", "settings"]
 	if port:
 		_put(play, (vs.x - pw) * .5, by - 190)

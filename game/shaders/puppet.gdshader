@@ -9,6 +9,7 @@ uniform float rate = 7.0;
 uniform float keep = 0.0;       // 1 = never loses its colour (cape, scarf)
 uniform vec4 tint : source_color = vec4(1.0);
 uniform float tint_amt = 0.0;
+uniform float plait = 0.0;      // 1 = draw only the plait that hangs from the back of the head
 instance uniform float flash = 0.0;
 instance uniform float dim = 1.0;
 varying float lvl;
@@ -50,6 +51,7 @@ void fragment() {
 	col = mix(col, vec3(1.0), flash);
 	ALBEDO = col * dim;
 	ALPHA = c.a;
+	if (plait > 0.5 && (UV.y < 0.6 || abs(UV.x - 0.5) > mix(0.155, 0.105, smoothstep(0.62, 0.74, UV.y)) + step(0.76, UV.y))) ALPHA = 0.0;
 	ALPHA_SCISSOR_THRESHOLD = 0.5;
 	ALPHA_ANTIALIASING_EDGE = 0.4;
 	ALPHA_TEXTURE_COORDINATE = UV * vec2(textureSize(tex, 0));

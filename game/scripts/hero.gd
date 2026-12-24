@@ -27,6 +27,7 @@ func _init() -> void:
 	add_part("torso", Vector2(.5, .06), Vector2(.5, .82), M)
 	add_part("satchel", Vector2(.5, .05), Vector2(.5, .95), M * .82)
 	add_part("head", Vector2(.5, .93), Vector2(.5, .1), M)
+	add_part("plait", Vector2(.5, .74), Vector2(.5, .1), M, {plait = 1.0})      # the girl's plait again, in front of the cape
 	add_part("hat", Vector2(.5, 1.0), Vector2(.5, .1), M)
 
 const HAT := {hat_explorer = [.215, 1.04], hat_flower = [.20, .98], hat_fox = [.10, 1.18], hat_crown = [.30, .92]}   # height above the neck, size
@@ -35,9 +36,11 @@ func skin(w: String, files := {}) -> void:
 	girl = Save.d.girl; hat = Save.d.hat
 	files.merge({sole_l = "sole", sole_r = "sole", cape = Save.d.cape, hat = hat})
 	if girl: files["head"] = "head_girl"
+	files["plait"] = "head_girl"
 	parts.head.a = Vector2(.5, .74) if girl else Vector2(.5, .93)
 	parts.hat.mi.visible = true
 	super.skin(w, files)
+	parts.plait.mi.visible = girl
 	for c in Data.TUNICS:
 		if c[0] == Save.d.tunic:
 			for n in ["torso", "uarm_l", "uarm_r"]:
@@ -112,6 +115,7 @@ func pose(dt: float) -> void:
 		bone("uarm_" + s, S, E, 0.075 if sw < 0.2 else 0.045)
 		bone("farm_" + s, E, W, 0.03 if ua > 0 else 0.07)
 	card("head", N + up * 0.005, -tilt * 0.6 + lean * .08, 0.075, Vector2(1, 1.0 + 0.012 * sin(phase * 2) * r))
+	if girl: card("plait", N + up * 0.005, -tilt * 0.6 + lean * .08, 0.17, Vector2(1, 1.0 + 0.012 * sin(phase * 2) * r))
 	if parts.hat.mi.visible:
 		var hd: Array = HAT.get(hat, [.2, 1.0])
 		parts.hat.a = Vector2(.5, 1.0 + hd[0] / (parts.hat.size.y * M * hd[1]))
