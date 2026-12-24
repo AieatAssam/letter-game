@@ -18,7 +18,15 @@ jobs:
     timeout-minutes: 5
     outputs:
       tag: ${{ steps.version.outputs.tag }}
+      testflight: ${{ steps.signing.outputs.ready }}
     steps:
+      - name: Check for signing secrets
+        id: signing
+        env:
+          READY: ${{ secrets.APPLE_CERTS_P12 != '' && secrets.ASC_KEY_P8 != '' }}
+        run: |
+          echo "ready=${READY}" >> "$GITHUB_OUTPUT"
+          if [ "${READY}" != true ]; then echo "::notice::No Apple signing secrets, so nothing is sent to TestFlight."; fi
       - name: Version (vYYYY.M.D.N, N restarts each day)
         id: version
         if: startsWith(github.ref, 'refs/tags/v') || github.ref == 'refs/heads/main'
@@ -106,24 +114,18 @@ jobs:
           fi
 
   # Signed iOS build, uploaded to TestFlight. Submitting it for review stays a manual step in App Store Connect.
-  # Needs the APPLE_* and ASC_* repository secrets; without them the job says so and does nothing.
+  # Needs the APPLE_* and ASC_* repository secrets; without them the job is skipped.
   testflight:
     needs: version
-    if: needs.version.outputs.tag != ''
+    if: needs.version.outputs.tag != '' && needs.version.outputs.testflight == 'true'
     runs-on: xcode-27 # Apple requires the iOS 27 SDK for uploads from April 2027
     timeout-minutes: 90
     env:
       GODOT_VERSION: 4.8-stable
       TEMPLATES_DIR: 4.8.stable
-      READY: ${{ secrets.APPLE_CERTS_P12 != '' && secrets.ASC_KEY_P8 != '' }}
     steps:
-      - name: Check for signing secrets
-        if: env.READY != 'true'
-        run: echo "::notice::No Apple signing secrets, so nothing was sent to TestFlight."
       - uses: actions/checkout@v4
-        if: env.READY == 'true'
       - name: Install Godot and export templates
-        if: env.READY == 'true'
         run: |
           base="https://github.com/godotengine/godot/releases/download/${GODOT_VERSION}"
           curl -fsSL -o godot.zip "${base}/Godot_v${GODOT_VERSION}_macos.arm64.zip"
@@ -133,15 +135,12 @@ jobs:
           unzip -q templates.tpz && mv templates "$HOME/Library/Application Support/Godot/export_templates/${TEMPLATES_DIR}"
           rm godot.zip templates.tpz
       - name: Stamp version
-        if: env.READY == 'true'
         run: |
           tag="${{ needs.version.outputs.tag }}"
           if [[ "${tag}" =~ ^v20[0-9]+(\.[0-9]+){3}$ ]]; then tools/bump_version.sh "${tag#v}"; fi
       - name: Import assets
-        if: env.READY == 'true'
         run: Godot.app/Contents/MacOS/Godot --path game --headless --audio-driver Dummy --import
       - name: Unlock signing certificates
-        if: env.READY == 'true'
         env:
           CERTS: ${{ secrets.APPLE_CERTS_P12 }}
           CERTS_PASSWORD: ${{ secrets.APPLE_CERTS_PASSWORD }}
@@ -161,10 +160,8 @@ jobs:
           security list-keychains -d user -s "${keychain}" login.keychain-db
           echo "$(security find-identity -v "${keychain}" | tail -1)"
       - name: Build signed iOS app
-        if: env.READY == 'true'
         run: GODOT="${PWD}/Godot.app/Contents/MacOS/Godot" sh tools/store_build.sh ios "${RUNNER_TEMP}/ios.mobileprovision"
       - name: Upload to TestFlight
-        if: env.READY == 'true'
         env:
           KEY: ${{ secrets.ASC_KEY_P8 }}
           KEY_ID: ${{ secrets.ASC_KEY_ID }}
@@ -183,7 +180,7 @@ jobs:
           done
           exit "${failed}"
       - name: Remove signing files
-        if: always() && env.READY == 'true'
+        if: always()
         run: |
           security delete-keychain "${RUNNER_TEMP}/signing.keychain-db" || true
           rm -rf "${RUNNER_TEMP}"/{certs.p12,keys,ios.mobileprovision}
