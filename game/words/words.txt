@@ -8625,8 +8625,6 @@ butcherer
 butcherly
 butchers
 butchery
-butches
-butchest
 butene
 butler
 butlers
@@ -21410,7 +21408,6 @@ ethmoidal
 ethmoids
 ethnic
 ethnical
-ethnics
 ethnology
 ethology
 ethos
@@ -37047,7 +37044,6 @@ mammals
 mammaries
 mammary
 mammas
-mammies
 mammiform
 mammon
 mammonism
@@ -37055,7 +37051,6 @@ mammonist
 mammons
 mammoth
 mammoths
-mammy
 mamo
 mamos
 man
@@ -41844,11 +41839,6 @@ oboists
 obol
 obols
 obovate
-obscene
-obscenely
-obscener
-obscenest
-obscenity
 obscurant
 obscure
 obscured
@@ -43640,7 +43630,6 @@ pad
 padded
 padder
 padders
-paddies
 padding
 paddings
 paddle
@@ -43652,7 +43641,6 @@ paddling
 paddock
 paddocked
 paddocks
-paddy
 padlock
 padlocked
 padlocks
@@ -47040,7 +47028,6 @@ popcorn
 popcorns
 pope
 popedom
-popery
 popes
 popgun
 popguns
@@ -47354,8 +47341,6 @@ pouchier
 pouchiest
 pouching
 pouchy
-pouf
-poufs
 poult
 poulterer
 poultice
@@ -48918,8 +48903,6 @@ pushy
 puss
 pusses
 pussier
-pussies
-pussy
 pussycat
 pussycats
 pussyfoot
@@ -57094,13 +57077,6 @@ sis
 sisal
 sisals
 siskin
-sissier
-sissiest
-sissifies
-sissify
-sissily
-sissiness
-sissyish
 sister
 sistered
 sistering
@@ -57984,16 +57960,8 @@ smush
 smushed
 smushes
 smushing
-smut
 smutch
 smutchy
-smuts
-smutted
-smuttier
-smuttiest
-smuttily
-smutting
-smutty
 snack
 snacked
 snacker

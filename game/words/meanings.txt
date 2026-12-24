@@ -7041,8 +7041,6 @@ butcher	a retailer of meat
 butcherly	poorly done
 butchers	(butcher) a retailer of meat
 butchery	a building where animals are butchered
-butches	(butch) used of men; markedly masculine in appearance or manner
-butchest	(butch) used of men; markedly masculine in appearance or manner
 butene	any of three isomeric hydrocarbons C4H8; all used in making synthetic rubbers
 butler	a manservant who has charge of wines and the table
 butlers	(butler) a manservant who has charge of wines and the table
@@ -17051,8 +17049,7 @@ ethicists	(ethicist) a philosopher who specializes in ethics
 ethics	motivation based on ideas of right and wrong
 ethmoid	one of the eight bones of the cranium
 ethmoids	(ethmoid) one of the eight bones of the cranium
-ethnic	not acknowledging the God of Christianity and Judaism and Islam
-ethnics	(ethnic) not acknowledging the God of Christianity and Judaism and Islam
+ethnic	to do with a group of people who share a home, a language and customs
 ethnology	the branch of anthropology that deals with the division of humankind into races and with their origins
 ethology	the branch of zoology that studies the behavior of animals in their natural habitats
 ethos	the distinctive spirit of a culture or an era
@@ -29193,12 +29190,10 @@ mammals	(mammal) any warm-blooded vertebrate having the skin more or less covere
 mammaries	(mammary) of or relating to the milk-giving gland of the female
 mammary	of or relating to the milk-giving gland of the female
 mammas	(mamma) informal terms for a mother
-mammies	(mammy) informal terms for a mother
 mammon	wealth regarded as an evil influence
 mammons	(mammon) wealth regarded as an evil influence
 mammoth	so exceedingly large or extensive as to suggest a giant or mammoth
 mammoths	(mammoth) so exceedingly large or extensive as to suggest a giant or mammoth
-mammy	informal terms for a mother
 mamo	black honeycreepers with yellow feathers around the tail; now extinct
 mamos	(mamo) black honeycreepers with yellow feathers around the tail; now extinct
 man	a grown-up boy
@@ -34214,7 +34209,6 @@ pad	a number of sheets of paper fastened together along one edge
 padded	(pad) a number of sheets of paper fastened together along one edge
 padder	a highwayman who robs on foot
 padders	(padder) a highwayman who robs on foot
-paddies	(paddy) an irrigated or flooded field where rice is grown
 padding	(pad) a number of sheets of paper fastened together along one edge
 paddings	(padding) artifact consisting of soft or resilient material used to fill or give shape or protect or add comfort
 paddle	propel with a paddle
@@ -34225,7 +34219,6 @@ paddles	(paddle) propel with a paddle
 paddling	(paddle) propel with a paddle
 paddock	pen where racehorses are saddled and paraded before a race
 paddocks	(paddock) pen where racehorses are saddled and paraded before a race
-paddy	an irrigated or flooded field where rice is grown
 padlock	a detachable lock
 padlocked	(padlock) fasten with a padlock
 padlocks	(padlock) a detachable lock
@@ -37158,8 +37151,6 @@ pouch	a small or medium size container for holding or carrying things
 pouched	having a pouch
 pouches	(pouch) a small or medium size container for holding or carrying things
 pouching	(pouch) put into a small bag
-pouf	thick cushion used as a seat
-poufs	(pouf) thick cushion used as a seat
 poulterer	a dealer in poultry and poultry products
 poultice	a medical dressing consisting of a soft heated mass of meal or clay that is spread on a cloth
 poulticed	(poultice) dress by covering with a therapeutic substance
@@ -38363,8 +38354,6 @@ pushpins	(pushpin) a tack for attaching papers to a bulletin board or drawing bo
 puss	informal terms referring to a domestic cat
 pusses	(puss) informal terms referring to a domestic cat
 pussier	(pussy) containing pus
-pussies	(pussy) containing pus
-pussy	containing pus
 pussycat	a person who is regarded as easygoing and agreeable
 pussycats	(pussycat) a person who is regarded as easygoing and agreeable
 pussyfoot	to go stealthily or furtively
@@ -44551,9 +44540,6 @@ sis	a female person who has the same parents as another person
 sisal	a plant fiber used for making rope
 sisals	(sisal) a plant fiber used for making rope
 siskin	small yellow-and-black Eurasian finch with a sharp beak
-sissier	(sissy) having unsuitable feminine qualities
-sissiest	(sissy) having unsuitable feminine qualities
-sissyish	having unsuitable feminine qualities
 sister	a female person who has the same parents as another person
 sisterly	like or characteristic of or befitting a sister
 sisters	(sister) a female person who has the same parents as another person
@@ -45273,15 +45259,7 @@ smuggles	(smuggle) import or export without paying customs duties
 smuggling	secretly importing prohibited goods or goods on which duty is due
 smugly	in a smug manner
 smugness	an excessive feeling of self-satisfaction
-smut	a black colloidal substance consisting wholly or principally of amorphous carbon and used to make pigments and ink
 smutch	make a smudge on; soil by smudging
-smuts	(smut) a black colloidal substance consisting wholly or principally of amorphous carbon and used to make pigments and ink
-smutted	(smut) a black colloidal substance consisting wholly or principally of amorphous carbon and used to make pigments and ink
-smuttier	(smutty) soiled with dirt or soot
-smuttiest	(smutty) soiled with dirt or soot
-smuttily	in a smutty manner
-smutting	(smut) a black colloidal substance consisting wholly or principally of amorphous carbon and used to make pigments and ink
-smutty	soiled with dirt or soot
 snack	a light informal meal
 snacked	(snack) eat a snack; eat lightly
 snacker	someone who eats lightly or eats snacks between meals
@@ -48809,10 +48787,10 @@ tableware	articles for use at the table
 tabling	(table) a flat top on legs
 tabloid	sensationalist journalism
 tabloids	(tabloid) sensationalist journalism
-taboo	excluded from use or mention
-tabooed	(taboo) declare as sacred and forbidden
-tabooing	(taboo) declare as sacred and forbidden
-taboos	(taboo) excluded from use or mention
+taboo	not allowed, because people think it is wrong
+tabooed	(taboo) not allowed, because people think it is wrong
+tabooing	(taboo) not allowed, because people think it is wrong
+taboos	(taboo) not allowed, because people think it is wrong
 tabor	a small drum with one head of soft calfskin
 taboret	a low stool in the shape of a drum
 tabors	(tabor) a small drum with one head of soft calfskin
@@ -54040,9 +54018,13 @@ voyaging	(voyage) travel on water propelled by wind or by other means
 vulcanise	undergo vulcanization
 vulcanite	a hard nonresilient rubber formed by vulcanizing natural rubber
 vulcanize	undergo vulcanization
+vulgar	rude, or not very polite
+vulgarer	(vulgar) rude, or not very polite
+vulgarest	(vulgar) rude, or not very polite
 vulgarism	the quality of lacking taste and refinement
 vulgarity	the quality of lacking taste and refinement
 vulgarly	in a smutty manner
+vulgars	(vulgar) rude, or not very polite
 vulpine	resembling or characteristic of a fox
 vulture	someone who attacks in search of booty
 vultures	(vulture) someone who attacks in search of booty

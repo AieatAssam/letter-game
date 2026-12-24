@@ -9,3 +9,6 @@ neighbour:someone who lives next to you
 neighbor:someone who lives next to you
 harbour:a safe place for ships
 harbor:a safe place for ships
+ethnic:to do with a group of people who share a home, a language and customs
+vulgar:rude, or not very polite
+taboo:not allowed, because people think it is wrong
