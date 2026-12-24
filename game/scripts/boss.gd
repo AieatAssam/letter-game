@@ -19,18 +19,17 @@ var ts := 150.0; var slots_y := 0.0; var rack_pos: Array = []; var vs := Vector2
 var btn_throw: PaperButton; var btn_wolf: PaperButton; var btn_mix: PaperButton; var msg: Label; var power_l: Label
 var lane := 0; var x := 0.0; var y := 0.0; var vy := 0.0; var swipe := Swipe.new(); var inv := 0.0; var atk: Array = []
 var time := 0.0; var knock := 0.0; var flash := 0.0; var phase := 0; var burst := 0.0; var rift_open := 0.0; var sew := 0.0; var anger := 0.0
-var naming := false; var name_t: Array = []; var over := false; var idle_t := 0.0; var words_used: Array = []
-var xp_got := 0
+var rage := 0.0; var naming := false; var name_t: Array = []; var over := false; var idle_t := 0.0; var log: Array = []      # [word, what it hit for]
+var slide_t := 0.0; var moves: Array = []; var stage_no := 0
 
 func start(w: String, letters: Array) -> void:
 	world = w; cfg = Data.w(w); rng.seed = randi() if not Main.args.has("seed") else int(Main.args.seed)
 	bag = letters.duplicate()
 	while bag.size() < 14: bag.append(Words.COMMON_L[rng.randi() % Words.COMMON_L.length()])
-	max_hp = cfg.hp * (.75 if Save.d.easy else 1.0); hp = max_hp; show_hp = hp
+	hp = max_hp; retune(); show_hp = hp
 	max_hearts = Save.hearts(); hearts = max_hearts
 	hints = 2 if Save.d.wolf >= 2 else 1
-	charge_max = 48.0 if Save.d.easy else 32.0
-	stage = Stage.new(); add_child(stage); stage.setup(w, 5, true); stage.set_colour(.45 if w != "rift" else .5)
+	stage = Stage.new(); add_child(stage); stage.setup(w, 5, true); stage.set_colour(_tint(1.0))
 	hero = Hero.new(); stage.add_child(hero); hero.skin(w); wolf = Wolf.new(); stage.add_child(wolf); wolf.skin(w)
 	for p in [hero, wolf]:
 		p.run = 0.0
@@ -45,6 +44,23 @@ func start(w: String, letters: Array) -> void:
 	desk.modulate.a = 0
 	Snd.music("boss" if world != "rift" else "finale")
 	_enter()
+
+## The page is almost whole again already; each hit brings back the rest.
+func _tint(left: float) -> float: return lerpf(1.08, .95, left)
+## Take up the chosen challenge. In the middle of a fight the boss keeps the same share of its strength.
+func retune() -> void:
+	if hp <= 0: return
+	var f := hp / max_hp; var c := charge / charge_max
+	max_hp = roundf(cfg.hp * Save.by("spell", [.75, 1.0, 1.2, 1.4])); hp = maxf(1, roundf(max_hp * f)); show_hp = hp
+	charge_max = Save.by("spell", [48.0, 34.0, 28.0, 23.0]) * [1.0, .86, .74][stage_no]; charge = c * charge_max
+	Words.full_len = Save.by("spell", [3, 3, 4, 4]); Words.short_hit = Save.by("spell", [1.0, 1.0, .5, .25])
+	if state != "spell" or tiles.is_empty(): return
+	if Words.easy_words(_free_letters(), used).size() < 3:      # no useful word on the rack: deal a new one
+		word.clear()
+		for t in tiles: t.queue_free()
+		tiles.clear()
+		for l in Words.refill([], bag, N, used, rng): _resize_tile(_new_tile(l))
+	_place()
 
 # ------------------------------------------------------------------ the boss on the stage
 var foam: Array[MeshInstance3D] = []
@@ -86,11 +102,12 @@ func _shards(nx: int, ny: int) -> ArrayMesh:
 					s.set_color(Color(m.x, 1.0 - m.y, k)); s.set_uv(q); s.set_normal(Vector3.BACK); s.add_vertex(Vector3(q.x - .5, 1.0 - q.y, 0))
 	return s.commit()
 func _fit_boss() -> void:
-	var asp := vs.x / vs.y; var z := -9.6 if asp < .95 else -7.4
+	var asp := vs.x / vs.y; var z: float = cfg.get("boss_z", -9.6) if asp < .95 else (-7.4 if world != "rift" else -3.9)
 	var dist := stage.cam.position.z - z; var ht := tan(deg_to_rad(stage.cam.fov * .5))
-	var rt := 1.24 if world == "rift" else Data.tex(world, "boss").get_size().aspect()
+	var rt := 1.0 if world == "rift" else Data.tex(world, "boss").get_size().aspect()
 	var top_px := UI.safe(get_viewport()).position.y + (150.0 if vs.x < vs.y * .95 else 84.0)
 	if cfg.get("flap", 0.0) > 0: top_px += 46
+	if world == "rift": top_px -= 12
 	var ndc := 1.0 - 2.0 * top_px / vs.y
 	var top := stage.cam.position.y + dist * tan(stage.cam.rotation.x + atan(ndc * ht))
 	var base: float = cfg.get("boss_y", -.55)
@@ -155,7 +172,8 @@ func _layout() -> void:
 		btn_mix.position = Vector2(area.position.x, by); btn_wolf.position = Vector2(area.position.x + bs + 14, by); btn_throw.position = Vector2(area.end.x - bs * 1.1, by - 8)
 	else:
 		btn_mix.position = Vector2(area.position.x, slots_y); btn_wolf.position = Vector2(area.position.x + bs + 12, slots_y); btn_throw.position = Vector2(area.end.x - bs * 1.1, slots_y - 4)
-	btn_wolf.sound = ""; _wolf_look()
+	btn_wolf.sound = ""
+	var hc := UI.label("", 40, UI.CREAM, UI.bold(), 14, UI.INK); hc.name = "left"; hc.size = Vector2(60, 50); hc.position = Vector2(bs - 50, bs - 46); btn_wolf.add_child(hc); _wolf_look()
 	msg = UI.label("", 46, UI.INK, UI.bold(), 0); msg.size = Vector2(vs.x - 60, 70); msg.position = Vector2(30, slots_y - (bs + 112 if portrait else 82.0)); desk.add_child(msg); msg.modulate.a = 0
 	msg_w = area.size.x - bs * 3.1 - 60 if wide else vs.x - 60
 	if wide: msg.position = Vector2(area.position.x + bs * 2 + 34, slots_y - bs - 26 + 28)
@@ -186,8 +204,9 @@ func _place(anim := true) -> void:
 		else: t.position = p; t.home = p
 	var w := _text(); var ok := Words.valid(w) and not used.has(w)
 	for t in tiles: t.look("tile_gold" if t in word and ok else "tile")
-	btn_throw.disabled = word.size() < 3
-	if ok:
+	btn_throw.disabled = word.size() < 3 and state != "name"
+	if ok and Words.weak(w): power_l.text = "A light tap, but it holds back the purple"
+	elif ok:
 		var p := Words.power(w, world)
 		power_l.text = ["", "Good word!", "Strong word!", "", "Mighty word!", "", "", "", "Magic word!"][mini(p, 8)] + ("  Double power here!" if Words.themed(w, world) else "")
 	else: power_l.text = "Already thrown" if used.has(w) else ""
@@ -195,7 +214,9 @@ func _text() -> String:
 	var s := ""
 	for t in word: s += t.ch
 	return s
-func _wolf_look() -> void: btn_wolf.disabled = hints <= 0
+func _wolf_look() -> void:
+	btn_wolf.disabled = hints <= 0
+	if btn_wolf.has_node("left"): btn_wolf.get_node("left").text = "×%d" % hints if hints > 0 else ""
 var _mt: Tween
 func _plate(t: String) -> void:
 	msg.text = t; msg.add_theme_font_size_override("font_size", 46); UI.fit(msg, msg_w - 110); msg.size.x = msg_w
@@ -280,7 +301,7 @@ func _howl() -> void:
 	word.clear()
 	for c in w:
 		for t in tiles: if t.ch == c and t not in word and t.usable(): word.append(t); break
-	_place(); _msg("%s found a word!" % ["Your wolf", "Your wolf", "The storm wolf"][Save.d.wolf])
+	_place(); _msg(("%s found a word! One more howl left" if hints > 0 else "%s found a word! Swipe up to throw it") % ["Your wolf", "Your wolf", "The storm wolf"][Save.d.wolf], 2.6)
 
 func _throw() -> void:
 	if state == "name": _check_name(); return
@@ -292,8 +313,8 @@ func _throw() -> void:
 			var tw: Tween = t.create_tween()
 			for k in 4: tw.tween_property(t.node, "position:x", [14.0, -12.0, 8.0, 0.0][k], .05)
 		return
-	state = "throw"; used[w] = true; thrown += 1; words_used.append(w)
-	var p := Words.power(w, world)
+	state = "throw"; used[w] = true; thrown += 1; Save.d.words[w] = true
+	var p := Words.power(w, world); var h := Words.hit(w, world); log.append([w, h])
 	if p > best_p or (p == best_p and w.length() > best.length()): best_p = p; best = w
 	power_l.text = ""; Snd.sfx("throw")
 	var hw := create_tween(); hw.tween_property(hero, "throw_t", 1.0, .11).set_ease(Tween.EASE_OUT).set_trans(Tween.TRANS_SINE); hw.tween_interval(.12); hw.tween_property(hero, "throw_t", 0.0, .55)
@@ -306,13 +327,14 @@ func _throw() -> void:
 			t.position = a.lerp(c, k).lerp(c.lerp(target + Vector2(rng.randf_range(-8, 8), 0), k), k); t.scale = Vector2.ONE * (ts / t.s) * lerpf(1.0, .42, k); t.rotation = k * 5.0, 0.0, 1.0, .5).set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_IN)
 		tw.tween_callback(func(): t.hide(); Snd.sfx("tile%d" % mini(i + 1, 8), 1.3, -8); knock = minf(1.0, knock + .3))
 	await get_tree().create_timer(.52 + shots.size() * .055).timeout
-	_hit(p, w)
+	_hit(p, w, h)
 	await get_tree().create_timer(.55 if p < 4 else .8).timeout
 	for t in shots: tiles.erase(t); t.queue_free()
 	for t in tiles:
 		if t.sewn: t.set_sewn(false); Snd.sfx("tile6")
 		if t.gone: t.set_gone(false)
 	if hp <= 0: _beaten(); return
+	if world == "rift" and stage_no < 2 and hp <= max_hp * (2 - stage_no) / 3.0: await _rise()
 	if world == "glass" and phase < 2 and hp <= max_hp * (2 - phase) / 3.0: await _shatter()
 	var keep := []
 	for t in tiles: keep.append(t.ch)
@@ -325,9 +347,18 @@ func _throw() -> void:
 	_place(); Snd.sfx("page", 1.1, -6)
 	state = "spell"
 	if thrown == 2 and not Save.d.get("dots", false) and tiles.any(func(t): return t.pips.text != ""): Save.d.dots = true; Save.put(); _msg("Letters with red dots hit harder", 2.6)
-	if thrown == 1: await get_tree().create_timer(.5).timeout; _trick()
-func _hit(p: int, w: String) -> void:
-	hp = maxf(0, hp - p); flash = 1.0; knock = 1.0; stage.cam_shake = .4 + .2 * p; charge = maxf(0, charge - p * 1.6)
+	if thrown == 1:
+		await get_tree().create_timer(.5).timeout
+		if not Save.d.howl and state == "spell": Save.d.howl = true; Save.put(); Main.me.explain("howl"); return
+		_trick()
+func _hit(p: int, w: String, h: float) -> void:
+	var weak := Words.weak(w)
+	if weak: p = 1
+	hp = maxf(0, hp - h)
+	if hp < .1: hp = 0
+	charge = maxf(0, charge - (charge_max * .28 if weak else h * 1.6))
+	flash = 1.0; knock = 1.0; stage.cam_shake = .4 + .2 * p
+	if weak and not Save.d.moves.has("weak"): Save.d.moves.append("weak"); _msg("Short words tap lightly, but push the purple back", 3.0)
 	Snd.sfx("hit%d" % (1 if p < 2 else (2 if p < 4 else 4)))
 	var at := bhome + Vector3(0, bh * cfg.get("hit_y", .55), .8)
 	FX.scraps(stage, at, FX.GOLDS if p >= 4 else FX.PAPER, 20 + p * 12, 5.0 + p, .26 + .03 * p, 1.2)
@@ -336,8 +367,22 @@ func _hit(p: int, w: String) -> void:
 	var mp := UI.panel(l.size / .6); mp.scale = Vector2(.6, .6); mp.show_behind_parent = true; mp.mouse_filter = Control.MOUSE_FILTER_IGNORE; l.add_child(mp)
 	var sp := stage.cam.unproject_position(bhome + Vector3(0, bh * .26, .8)); l.position = Vector2((vs.x - l.size.x) * .5, sp.y - 90); hud.add_child(l); UI.pop(l, .3, .3); l.rotation = rng.randf_range(-.05, .05)
 	var tw := l.create_tween(); tw.tween_interval(.75); tw.tween_property(l, "position:y", l.position.y - 130, .4); tw.parallel().tween_property(l, "modulate:a", 0.0, .4); tw.tween_callback(l.queue_free)
-	stage.wave_to(lerpf(1.0, .45, hp / max_hp), 1.0)
+	stage.wave_to(_tint(hp / max_hp), 1.0)
 	create_tween().tween_property(self, "show_hp", hp, .5).set_trans(Tween.TRANS_CUBIC).set_ease(Tween.EASE_OUT)
+## The last fight has three stages. Rift grows, and takes up what it stole from the other four.
+func _rise() -> void:
+	stage_no += 1; retune(); charge = 0
+	Snd.sfx("thunder", .8); Snd.sfx("tear", .7); stage.cam_shake = 1.6
+	create_tween().tween_property(desk, "position:y", vs.y - slots_y + 220, .3).set_trans(Tween.TRANS_CUBIC).set_ease(Tween.EASE_IN)
+	var tw := create_tween().set_parallel()
+	tw.tween_property(self, "bscale", [1.0, 1.09, 1.18][stage_no], 1.2).set_trans(Tween.TRANS_ELASTIC).set_ease(Tween.EASE_OUT); tw.tween_property(self, "rage", stage_no * .5, 1.0)
+	tw.tween_property(self, "anger", 1.0, .3)
+	FX.scraps(stage, bhome + Vector3(0, bh * .5, .6), FX.STORM, 60, 9.0, .3, 1.6)
+	_big(["", "Rift takes the ink and the thread!", "The whole storm wakes!"][stage_no], 1.9)
+	await get_tree().create_timer(2.0).timeout
+	create_tween().tween_property(self, "anger", 0.0, .5)
+	var t2 := create_tween(); t2.tween_property(desk, "position:y", 0.0, .45).set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_OUT)
+	await t2.finished
 func _shatter() -> void:
 	phase += 1; Snd.sfx("smash", .8); Snd.sfx("smash", 1.5); stage.cam_shake = 1.2
 	var tw := create_tween(); tw.tween_property(self, "burst", 1.0, .7).set_trans(Tween.TRANS_QUART).set_ease(Tween.EASE_OUT)
@@ -352,14 +397,21 @@ func _trick() -> void:
 	match world:
 		"paper":
 			if word.is_empty(): tiles.shuffle(); _place(); Snd.sfx("whoosh"); _msg("Her waves wash the letters about")
-		"ink":
-			for t in pool.slice(0, 3): t.set_ink(1.0)
-			Snd.sfx("rub", .6); _msg("Ink! Rub it off with your finger")
-		"thread":
-			_limit(pool, 3, func(t): t.set_sewn(true)); Snd.sfx("tear", 1.5, -6); _msg("Stitched! Throw any word to snip them free")
+		"ink": _ink(pool, 3)
+		"thread": _stitch(pool, 3)
 		"rift":
-			_limit(pool, 3, func(t): t.set_gone(true)); Snd.sfx("tear"); _msg("Rift tore letters away! Hit it to win them back")
-## Take up to n tiles out of play, but never so many that no everyday word is left.
+			var k := (thrown + stage_no) % (stage_no + 1)      # stage one tears, stage two adds ink, stage three adds stitches
+			if stage_no == 2 and Save.lv("spell") > 0: _stitch(pool.slice(0, 4), 2); _ink(pool.slice(4), 1 + Save.lv("spell") / 2); _msg("Ink and stitches at once!"); return
+			match k:
+				0: _limit(pool, 3, func(t): t.set_gone(true)); Snd.sfx("tear"); _msg("Rift tore letters away! Hit it to win them back")
+				1: _ink(pool, 3)
+				_: _stitch(pool, 3)
+func _ink(pool: Array, n: int) -> void:
+	for t in pool.slice(0, n): t.set_ink(1.0)
+	Snd.sfx("rub", .6); _msg("Ink! Rub it off with your finger")
+func _stitch(pool: Array, n: int) -> void:
+	_limit(pool, n, func(t): t.set_sewn(true)); Snd.sfx("tear", 1.5, -6); _msg("Stitched! Throw any word to snip them free")
+## Take up to n tiles out of play, but never so many that no useful everyday word is left.
 func _limit(pool: Array, n: int, f: Callable) -> void:
 	var k := 0
 	for t in pool:
@@ -369,40 +421,108 @@ func _limit(pool: Array, n: int, f: Callable) -> void:
 		f.call(t); k += 1
 
 # ------------------------------------------------------------------ the boss strikes back
+# low: jump it or step aside.  floor: right across, so jump.  high: right across at head height, so crouch.
+# pillar: floor to sky, top and bottom at once, so only a side-step helps.
+const HELP := {low = "Jump, or step aside!", floor = "Jump!", high = "Crouch! Swipe down", pillar = "Step aside!"}
 func _attack() -> void:
-	state = "attack"; word.clear(); _place(); lane = 0; Snd.sfx("charge"); atk.clear()
+	state = "attack"; word.clear(); _place(); lane = 0; Snd.sfx("charge"); atk.clear(); slide_t = 0
 	var tw := create_tween(); tw.tween_property(desk, "position:y", vs.y - slots_y + 220, .4).set_trans(Tween.TRANS_CUBIC).set_ease(Tween.EASE_IN)
 	create_tween().tween_property(self, "anger", 1.0, .5)
-	_big("Swipe to dodge!", 1.6)
+	_big("Watch out!", 1.0)
 	await get_tree().create_timer(1.3).timeout
-	for i in 3:
+	var lv := Save.lv("run"); var n: int = [3, 4, 5, 6][lv] + (1 + stage_no if world == "rift" else 0) - (1 if lv == 0 and world == "rift" else 0)
+	var gap: float = [2.1, 1.65, 1.35, 1.12][lv] * [1.0, .94, .88][stage_no]
+	for i in n:
 		if over: return
-		var L := [-1, 0, 1]; L.shuffle(); var n: int = 1 if i == 0 else 2
-		if n == 1: L[0] = lane
-		elif lane not in L.slice(0, 2): L[0] = lane
-		for k in n: _bolt(L[k])
-		await get_tree().create_timer(1.55 if not Save.d.easy else 1.9).timeout
-	await get_tree().create_timer(.7).timeout
+		var k := _next_move(); var m: int = 1 if lv == 0 or (lv == 1 and rng.randf() < .5) else 2
+		var L := [-1, 0, 1]
+		if k in ["low", "pillar"]:
+			L.erase(lane); L.shuffle(); L = [lane] + L.slice(0, m - 1)      # always aimed at the hero
+		if not k in Save.d.moves: Save.d.moves.append(k); _big(HELP[k], 1.5); await get_tree().create_timer(.35).timeout
+		_volley(k, L)
+		await get_tree().create_timer(gap).timeout
+		if lv == 3 and i == n / 2 and not over:      # Heroic: two in one breath
+			_volley("floor", [-1, 0, 1]); await get_tree().create_timer(.78).timeout
+			if over: return
+			_volley("high", [-1, 0, 1]); await get_tree().create_timer(gap).timeout
+	await get_tree().create_timer(_tele() + _fly() - gap + .7).timeout
 	if over: return
 	lane = 0; charge = 0; create_tween().tween_property(self, "anger", 0.0, .5)
 	var t2 := create_tween(); t2.tween_property(desk, "position:y", 0.0, .45).set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_OUT)
 	await t2.finished
 	if over: return
 	state = "spell"; _trick()
-func _bolt(ln: int) -> void:
-	var w := MeshInstance3D.new(); w.mesh = stage.plane; var m := StandardMaterial3D.new(); m.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED; m.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA; m.albedo_color = Color(.85, .22, .25, 0.0); m.render_priority = 3
-	w.material_override = m; w.scale = Vector3(1.28, 1, 9.0); w.position = Vector3(ln * LANE, .03, -3.2); stage.add_child(w)
-	var tw := create_tween(); tw.tween_property(m, "albedo_color:a", .46, .14); tw.tween_property(m, "albedo_color:a", .16, .22); tw.tween_property(m, "albedo_color:a", .46, .2); tw.tween_property(m, "albedo_color:a", 0.0, .5); tw.tween_callback(w.queue_free)
-	var a: Array = cfg.get("atk", ["wave_a", 1.5]); var n: MeshInstance3D
-	if a[0] == "tear": n = stage.tear(1.4, 1.9, rng.randf() * 40)
-	else: n = stage.card(a[0], a[1], 0.0, {popup_on = 0.0}); 
-	if a[0] != "tear" and n.scale.x > 1.5: n.scale.x = 1.5
-	stage.add_child(n); n.position = Vector3(ln * LANE, .013 if a[0] == "tear" else -3.0, -7.6)
-	atk.append({n = n, lane = ln, t = -.62, hit = false})
-	Snd.sfx("whoosh", rng.randf_range(.8, 1.0), -3)
+## Moves come out of a shuffled bag, so none is forgotten and none comes three times running.
+func _next_move() -> String:
+	if Main.args.has("moves"): stage_no = int(Main.args.get("stage", "0")); rage = stage_no * .5; moves = Array(Main.args.moves.split(",")); Main.args.moves = ",".join(moves.slice(1) + [moves[0]]); return moves[0]
+	if moves.is_empty():
+		moves = Save.by("run", [["low", "floor", "high", "pillar"], ["low", "floor", "high", "pillar", "pillar"], ["low", "floor", "floor", "high", "high", "pillar", "pillar"], ["floor", "floor", "high", "high", "pillar", "pillar", "low"]]).duplicate()
+		for i in moves.size(): var j := rng.randi() % moves.size(); var t: String = moves[i]; moves[i] = moves[j]; moves[j] = t
+	return moves.pop_back()
+func _tele() -> float: return Save.by("run", [.95, .72, .62, .52]) * (.9 if stage_no == 2 else 1.0)
+func _fly() -> float: return Save.by("run", [1.05, .90, .82, .74])
+func _volley(k: String, lanes: Array) -> void:
+	# whose move is it? Rift borrows from everyone it robbed
+	var who := world
+	if world == "rift" and stage_no > 0: who = (["rift", "ink", "thread"] if stage_no == 1 else ["rift", "rift", "paper", "ink", "thread", "glass"])[rng.randi() % (3 if stage_no == 1 else 6)]
+	var tele := _tele(); var drop: bool = k == "pillar" and who in ["ink", "thread", "rift"]      # stamps down on the spot instead of rolling in
+	for ln in lanes:
+		var w := MeshInstance3D.new(); w.mesh = stage.plane; var m := StandardMaterial3D.new(); m.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED; m.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA; m.albedo_color = Color(.42, .26, .82, 0.0) if k == "high" else Color(.85, .22, .25, 0.0)      # red: get off the ground or out of the lane; violet: get down
+		m.render_priority = 3
+		w.material_override = m; w.scale = Vector3(1.28, 1, 2.4 if drop else 9.0); w.position = Vector3(ln * LANE, .03, -.5 if drop else -3.2); stage.add_child(w)
+		var tw := create_tween(); tw.tween_property(m, "albedo_color:a", .46, tele * .2); tw.tween_property(m, "albedo_color:a", .18, tele * .35); tw.tween_property(m, "albedo_color:a", .5, tele * .35); tw.tween_property(m, "albedo_color:a", 0.0, _fly() if drop else .5); tw.tween_callback(w.queue_free)
+	if Save.lv("run") < 3 and (k in ["floor", "high"] or lane in lanes): _arrow(k, lanes, tele + _fly() * .55)
+	var part: String = {low = "atk_low", floor = "atk_low", high = "atk_high", pillar = "atk_up"}[k]
+	var asp := Data.tex(world, who + ":" + part).get_size().aspect(); var at: Array = lanes if k in ["low", "pillar"] else [0]
+	var ns := []
+	for ln in at:
+		var n: MeshInstance3D = stage.card(who + ":" + part, 1.0, 0.0, {popup_on = 0.0, rob_amt = 0.0, melt = 1.0, fog_amt = 0.0}); stage.add_child(n)
+		match k:
+			"low": n.scale = Vector3(1.55, clampf(1.55 / asp, .62, .85), 1)
+			"floor": n.scale = Vector3(4.6, clampf(4.6 / asp, .8, 1.0), 1)
+			"high": n.scale = Vector3(4.7, clampf(4.7 / asp, 1.1, 2.0), 1)
+			"pillar": n.scale = Vector3(minf(1.6, 3.6 * asp), 3.6, 1)
+		if rng.randf() < .5 and k != "high": n.scale.x *= -1
+		n.set_meta("x", ln * LANE); n.position = Vector3(ln * LANE, -9, -7.6); ns.append(n)
+	atk.append({ns = ns, k = k, lanes = lanes, t = -tele, dur = _fly(), hit = false, drop = drop, sweep = k == "high" and who in ["ink", "thread", "rift"], sg = 1.0 if rng.randf() < .5 else -1.0, thud = false})
+	Snd.sfx("whoosh" if who != "rift" else "charge", rng.randf_range(.8, 1.0), -3)
+## A paper arrow shows the way out.
+func _arrow(k: String, lanes: Array, secs: float) -> void:
+	var d := Vector2(0, -1)
+	if k == "high": d = Vector2(0, 1)
+	elif k == "pillar" or (k == "low" and lanes.size() == 1 and rng.randf() < .5):
+		for l in [lane + 1, lane - 1, lane + 2, lane - 2]: if absi(l) <= 1 and not l in lanes: d = Vector2(signi(l - lane), 0); break
+	var a := UI.icon("arrow", 190); a.pivot_offset = Vector2(95, 95); a.rotation = d.angle() + PI * .5
+	var p := stage.cam.unproject_position(Vector3(lane * LANE, 2.35, 0)) - Vector2(95, 95); p.x = clampf(p.x, 20, vs.x - 210); a.position = p; hud.add_child(a); UI.pop(a, .4, .2)
+	var tw := a.create_tween(); tw.tween_interval(.2)
+	for i in 3: tw.tween_property(a, "position", p + d * 34, secs / 6.0); tw.tween_property(a, "position", p, secs / 6.0)
+	tw.tween_property(a, "modulate:a", 0.0, .15); tw.tween_callback(a.queue_free)
 func _dodge(d: Vector2i) -> void:
 	if d.x != 0: lane = clampi(lane + d.x, -1, 1); Snd.sfx("swipe", 1, -3)
-	elif d.y < 0 and y <= 0: vy = 8.2; Snd.sfx("jump", 1, -3)
+	elif d.y < 0:
+		if y <= 0: vy = 8.2; slide_t = 0; Snd.sfx("jump", 1, -3)
+	elif y > .02: vy = -13.0; slide_t = .72
+	else: slide_t = .72; Snd.sfx("slide", rng.randf_range(.95, 1.05), -3)
+func _move_attack(a: Dictionary, dt: float) -> void:
+	a.t += dt; var k: float = a.t / a.dur; var c := clampf(k, 0, 1.45); var bob := absf(sin(time * 9.0)) * .08
+	for n in a.ns:
+		var hx: float = n.get_meta("x"); var pos := Vector3(hx, 0, lerpf(-7.6, .4, c))
+		if k < 0: pos.y = lerpf(-n.scale.y - 1.0, 0.0, clampf(1.0 + k * a.dur / .4, 0, 1)) if a.k in ["low", "floor", "pillar"] else 9.0 + 8.0 * k
+		if a.k in ["low", "floor"] and k >= 0: pos.y = bob
+		if a.k == "high":
+			pos.y = 1.12 + bob * .5 + (4.0 * minf(1.0, -k) if k < 0 else 0.0)
+			if a.sweep: pos = Vector3(a.sg * 8.5 * pow(clampf(1.0 - k, 0, 1), 1.3) - a.sg * maxf(0, k - 1.0) * 14.0, 1.12, lerpf(-3.4, -.05, clampf(k, 0, 1)))
+		if a.drop:      # hangs over the spot, then comes down hard
+			var h := 5.4 if k < .80 else lerpf(5.4, 0.0, clampf((k - .80) / .1, 0, 1)); if k > 1.12: h = (k - 1.12) * 16.0
+			pos = Vector3(hx, h + (0.0 if k > .8 else bob * 3.0), -.05)
+		n.position = pos
+	if a.drop and k > .9 and not a.thud:
+		a.thud = true; stage.cam_shake = .7; Snd.sfx("smash", .7, -3)
+		for l in a.lanes: FX.scraps(stage, Vector3(l * LANE, .1, .1), FX.STORM if world == "rift" else FX.PAPER, 10, 3.0, .1, .6)
+	if not a.hit and k > .885 and k < 1.0 and inv <= 0 and not over and a.lanes.any(func(l): return absf(l * LANE - x) < .8):
+		var struck: bool = {low = y < .5, floor = y < .5, high = slide_t <= .02, pillar = true}[a.k]
+		if struck: a.hit = true; _hurt()
+	if k >= 1.42: for n in a.ns: n.queue_free()
 func _hurt() -> void:
 	hearts -= 1; inv = 1.4; stage.cam_shake = 1.0; Snd.sfx("hurt"); _layout()
 	if OS.has_feature("ios"): Input.vibrate_handheld(60)
@@ -419,7 +539,7 @@ func _beaten() -> void:
 	state = "freed"; Snd.sfx("win")
 	create_tween().tween_property(desk, "modulate:a", 0.0, .3)
 	if world == "rift": _name_round(); return
-	over = true; stage.wave_to(1.0, 1.8); Snd.music(cfg.music)
+	over = true; stage.wave_to(1.06, 1.8); Snd.music(cfg.music)
 	for i in 4:
 		FX.scraps(stage, bhome + Vector3(rng.randf_range(-2, 2), bh * rng.randf_range(.3, .8), 1), FX.PAPER, 40, 7.0, .3, 1.8)
 		await get_tree().create_timer(.22).timeout
@@ -427,7 +547,7 @@ func _beaten() -> void:
 	var ft := maxf(2.2, Snd.say("f_" + world))
 	_big(cfg.freed, ft)
 	await get_tree().create_timer(ft + .5).timeout
-	finished.emit({thrown = thrown, best = best, power = best_p})
+	finished.emit({thrown = thrown, best = best, power = best_p, log = log})
 ## The last word: the first one Rift stole.
 func _name_round() -> void:
 	naming = true; stage.wave_to(.8, 1.5)
@@ -459,7 +579,7 @@ func _check_name() -> void:
 		FX.scraps(stage, bhome + Vector3(rng.randf_range(-3, 3), bh * rng.randf_range(.3, .8), 1), FX.PAPER, 40, 8.0, .3, 2.0)
 		await get_tree().create_timer(.2).timeout
 	await get_tree().create_timer(.8).timeout
-	finished.emit({thrown = thrown, best = best, power = best_p})
+	finished.emit({thrown = thrown, best = best, power = best_p, log = log})
 
 # ------------------------------------------------------------------ every frame
 func _process(d: float) -> void:
@@ -472,7 +592,18 @@ func _process(d: float) -> void:
 		if y <= 0: y = 0; vy = 0
 	var rest := Vector2(-.78, .78) if vs.x < vs.y * .95 else Vector2(-2.35, 2.35)
 	var act := state == "attack" or state == "dead"
-	var hx := x if act else rest.x; hero.position.x = lerpf(hero.position.x, hx, 1.0 - exp(-dt * 12.0)); wolf.position.x = lerpf(wolf.position.x, (x + (.98 if lane < 1 else -.98)) if act else rest.y, 1.0 - exp(-dt * 7.0))
+	var hx := x if act else rest.x; hero.position.x = lerpf(hero.position.x, hx, 1.0 - exp(-dt * (12.0 if not act else 40.0)))
+	slide_t = maxf(0, slide_t - dt); hero.slide = move_toward(hero.slide, 1.0 if slide_t > 0 else 0.0, dt * 9.0)
+	if act:
+		var rows := []
+		for a in atk:
+			var v: float = 8.0 / a.dur; var r := {dz = (a.dur * .94 - a.t) * v, k = {}}
+			for l in a.lanes: r.k[l] = {low = "low", floor = "low", high = "hang", pillar = "pillar"}[a.k]
+			if not a.hit: rows.append(r)
+		wolf.dodge(dt, x, lane, rows, 8.0 / _fly())
+	else:
+		wolf.at = Vector3(lerpf(wolf.at.x, rest.y, 1.0 - exp(-dt * 7.0)), 0, .12); wolf.air = 0; wolf.up = 0; wolf.duck = 0; wolf.lean = 0
+	wolf.position = Vector3(wolf.at.x, 0, wolf.at.z)
 	hero.lean = clampf((hx - hero.position.x) * 1.1, -1, 1)
 	hero.air = y; hero.vy = vy
 	for p in [hero, wolf]:
@@ -485,19 +616,15 @@ func _process(d: float) -> void:
 	boss.position = bhome + off + Vector3(sin(time * 41.0) * .10 * knock, fl + bh * (1 - bscale) * .45, -knock * .5 + anger * .6)
 	bm.set_shader_parameter("flash", flash * .32)
 	if world == "rift":
-		bm.set_shader_parameter("open", rift_open * lerpf(.72, 1.0, hp / max_hp)); bm.set_shader_parameter("anger", anger); bm.set_shader_parameter("sew", sew); stage.back.material_override.set_shader_parameter("storm", rift_open * .75); bm.set_shader_parameter("eyes", clampf(rift_open * 1.4 - .4, 0, 1))
+		bm.set_shader_parameter("open", rift_open * lerpf(.72, 1.0, hp / max_hp)); bm.set_shader_parameter("anger", maxf(anger, rage * .6)); bm.set_shader_parameter("rage", rage); bm.set_shader_parameter("sew", sew); stage.back.material_override.set_shader_parameter("storm", rift_open * (.55 + .45 * rage)); bm.set_shader_parameter("eyes", clampf(rift_open * 1.4 - .4, 0, 1))
 	else: bm.set_shader_parameter("burst", burst)
 	for a in atk:
-		if not is_instance_valid(a.n): continue
-		a.t += dt; var k: float = clampf(a.t / .85, 0, 1.4)
-		if cfg.get("atk", ["wave_a"])[0] != "tear": a.n.position.y = lerpf(-2.2, -.05, clampf((a.t + .62) / .5, 0, 1)) if k <= 0 else -.05 + absf(sin(k * 9.0)) * .12
-		a.n.position.z = lerpf(-7.6, .4, k)
-		if not a.hit and a.n.position.z > -.55 and a.n.position.z < .45 and absf(a.lane * LANE - x) < .8 and y < .7 and inv <= 0 and not over: a.hit = true; _hurt()
-		if k >= 1.35: a.n.queue_free()
-	atk = atk.filter(func(a): return is_instance_valid(a.n) and not a.n.is_queued_for_deletion())
+		_move_attack(a, dt)
+	atk = atk.filter(func(a): return a.t / a.dur < 1.42)
 	if state == "spell":
 		idle_t += dt
-		if thrown > 0 and not Save.d.easy or thrown > 2: charge += dt
+		if Main.args.has("strike"): charge = charge_max; thrown = maxi(thrown, 1)
+		if thrown > (2 if Save.lv("spell") == 0 else 0): charge += dt
 		if charge > charge_max * .45 and not has_meta("warned"): set_meta("warned", true); _msg("When the purple line fills, %s strikes" % ("Rift" if world == "rift" else "it"), 2.6)
 		if charge >= charge_max: _attack()
 	bar.queue_redraw()

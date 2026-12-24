@@ -68,13 +68,19 @@ func set_colour(v: float) -> void:
 	RenderingServer.global_shader_parameter_set("colour_b", v)
 	RenderingServer.global_shader_parameter_set("colour_wave", 1000.0)
 ## A ring of colour (or of blank page) rolls out from the hero.
+## Paint coming back floods in richer than life, then settles.
 func wave_to(v: float, secs := 2.2) -> void:
-	RenderingServer.global_shader_parameter_set("colour_a", level_c)
-	RenderingServer.global_shader_parameter_set("colour_b", v)
-	level_c = v
-	var tw := create_tween()
-	tw.tween_method(func(r: float): RenderingServer.global_shader_parameter_set("colour_wave", r), 0.0, 105.0, secs).set_ease(Tween.EASE_IN).set_trans(Tween.TRANS_QUAD)
-	tw.tween_callback(func(): set_colour(v))
+	var rich := v > level_c + .01 and v > .5; var from := level_c; level_c = v
+	var peak := v + (.22 if rich else 0.0)
+	RenderingServer.global_shader_parameter_set("colour_a", from)
+	RenderingServer.global_shader_parameter_set("colour_b", peak)
+	if _wt: _wt.kill()
+	_wt = create_tween()
+	_wt.tween_method(func(r: float): RenderingServer.global_shader_parameter_set("colour_wave", r), 0.0, 105.0, secs).set_ease(Tween.EASE_IN).set_trans(Tween.TRANS_QUAD)
+	_wt.tween_callback(func(): set_colour(peak))
+	if rich: _wt.tween_method(set_colour, peak, v, 1.6).set_trans(Tween.TRANS_SINE)
+	_wt.tween_callback(func(): set_colour(v))
+var _wt: Tween
 func steal(cat: String) -> void:
 	stolen[cat] = true
 	for it in items:

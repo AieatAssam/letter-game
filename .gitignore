@@ -7,6 +7,7 @@
 art/raw/.*.log
 .python
 tools/words/finish.py
+tools/words/block.py
 __pycache__/
 *.ipa
 dist/

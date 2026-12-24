@@ -14,13 +14,15 @@ Rift and the Storybook of Life is a running and spelling game for iPhone and iPa
 
 ## How to play
 
-- **Run:** swipe sideways to change lane, up to jump and down to slide.
+- **Run:** swipe sideways to change lane, up to jump and down to slide. Every run is laid out differently.
 - **Catch creatures:** copy the arrows and they give you letters.
-- **Fight a boss:** tap letters to spell a word, then swipe up to throw it. Longer words and words that suit the world hit harder.
-- **Ask the wolf:** the wolf button finds a word for you.
+- **Fight a boss:** tap letters to spell a word, then swipe up to throw it. Longer words and words that suit the world hit harder. British and American spellings both work.
+- **Dodge:** when the purple line fills, the boss strikes. Jump, crouch or step aside, depending on what it throws.
+- **Howl:** stuck for a word? The wolf looks through your letters and lays a real word out for you, once in every boss fight.
+- **Look back:** after a boss, see every word you threw, what it means and how hard it hit.
 - **Shop:** coins buy clothes for the hero and help the wolf grow.
 
-**Settings** has a Gentle mode for younger readers.
+**Set your own challenge:** pick Gentle, Steady, Brave or Heroic separately for running and for spelling, from the map, the pause page or Settings. Harder levels have longer worlds and trickier bosses, and three-letter words only tap a boss. You can change it at any time and keep your progress.
 
 ## Download and install
 
@@ -55,7 +57,7 @@ Every push to `main` builds and publishes a release. Versions are `vYYYY.M.D.N`,
 
 ## Tests
 
-`sh tools/verify.sh` lets a robot play all five worlds and their bosses without drawing anything. To watch it play, run `godot --path game -- --bot --fresh`.
+`sh tools/verify.sh` lets a robot play all five worlds and their bosses without drawing anything. `game/scripts/rack_check.gd` checks that every turn has useful words at every level. To watch the robot play, run `godot --path game -- --bot --fresh`.
 
 `tools/shots.sh` takes pictures of any scene, and `tools/flicker.py` looks for flicker between frames. The picture tools need Python with numpy, scipy and Pillow. Set `PYTHON` if it is not your default `python3`.
 
@@ -67,5 +69,6 @@ Every push to `main` builds and publishes a release. Versions are `vYYYY.M.D.N`,
 
 - **Pictures:** made with OpenAI image generation, then cut out and rigged by the scripts in `tools/`.
 - **Music and narration:** made with [ElevenLabs](https://elevenlabs.io), with music by Eleven Music.
+- **Word meanings:** simple ones written for the game, the rest from [WordNet 3.1](https://wordnet.princeton.edu/), Princeton University ([licence](game/words/WORDNET-LICENSE.txt)).
 - **Fonts:** Libre Franklin, Marcellus and Newsreader, SIL Open Font License 1.1.
 - **Engine:** [Godot Engine](https://godotengine.org/license), MIT licence.

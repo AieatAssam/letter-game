@@ -4,7 +4,7 @@ const PATH := "user://save.json"
 const FRESH := {
 	name = "", girl = false, coins = 0, xp = 0, wolf = 0, owned = ["cape", "tunic_teal", "hat_none"],
 	cape = "cape", tunic = "tunic_teal", hat = "hat_none", unlocked = 0, cleared = [], book = {}, words = {},
-	easy = false, music = 1.0, sfx = 1.0, voice = 1.0, intro = false, finished = false, howto = false, best = "", retry = {},
+	run_lv = 1, spell_lv = 1, music = 1.0, sfx = 1.0, voice = 1.0, intro = false, finished = false, howto = false, howl = false, moves = [], best = "", retry = {},
 }
 var d := {}
 func _ready() -> void:
@@ -16,6 +16,7 @@ func _ready() -> void:
 		if j is Dictionary:
 			for k in j:
 				if FRESH.has(k): d[k] = j[k]
+			if j.get("easy", false) and not j.has("run_lv"): d.run_lv = 0; d.spell_lv = 0      # the old Gentle mode
 func put() -> void:
 	for a in OS.get_cmdline_user_args():
 		if a.begins_with("--fresh"): return
@@ -37,6 +38,12 @@ func level() -> int:
 func level_span() -> Vector2:
 	var l := level()
 	return Vector2(25 * (l - 1) * (l + 2) if l > 1 else 0, 25 * l * (l + 3))
+## The challenge the player chose, 0 to 3: [Gentle, Steady, Brave, Heroic]. k is "run" or "spell".
+func lv(k: String) -> int: return clampi(int(d[k + "_lv"]), 0, 3)
+## The value for the chosen level out of a list of four.
+func by(k: String, four: Array) -> Variant: return four[lv(k)]
+## Extra coins for each boss: 10 for every step above Steady.
+func bonus() -> int: return 10 * (maxi(0, lv("run") - 1) + maxi(0, lv("spell") - 1))
 func hearts() -> int: return 3 + (1 if level() >= 3 else 0) + (1 if level() >= 6 else 0)
 func creature(world: String, i: int) -> void:
 	var k := "%s_%d" % [world, i]

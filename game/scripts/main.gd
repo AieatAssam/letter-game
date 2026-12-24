@@ -22,14 +22,14 @@ func _ready() -> void:
 	for k in ["coins", "wolf", "unlocked"]: if args.has(k): Save.d[k] = int(args[k])
 	for k in ["cape", "hat", "tunic", "name"]: if args.has(k): Save.d[k] = args[k]
 	if args.has("girl"): Save.d.girl = true
-	if args.has("easy"): Save.d.easy = true
+	for k in ["run_lv", "spell_lv"]: if args.has(k): Save.d[k] = int(args[k])
 	if args.has("bot") or args.has("shot"): bot = load("res://scripts/bot.gd").new(); add_child(bot)
 	world = args.get("world", "paper")
 	match args.get("go", "title"):
 		"run": run(world)
 		"boss": boss(world, "aetrsnlimocwh".split(""))
-		var s: show_screen(s, {bag = "aetrsnlimocwh".split(""), world = world, best = "whale", coins = 45, up = true, first = true} if s in ["camp", "result", "ending"] else {})
-	if args.has("over"): get_tree().create_timer(4.0).timeout.connect(func(): (pause() if args.over == "pause" else overlay("lose", {at = args.over})))
+		var s: show_screen(s, {bag = "aetrsnlimocwh".split(""), world = world, best = "whale", coins = 45, up = true, first = true} if s in ["camp", "result", "ending"] else ({world = world, log = [["whale", 2.0], ["sea", .5], ["storm", 4.0], ["lantern", 8.0], ["crane", 2.0], ["mice", 1.0], ["zarzuelas", 4.0], ["bridge", 2.0], ["tea", .25], ["centre", 1.0]]} if s == "words" else {}))
+	if args.has("over"): get_tree().create_timer(4.0).timeout.connect(func(): (pause() if args.over == "pause" else explain("howl") if args.over == "howl" else overlay("lose", {at = args.over})))
 	get_viewport().size_changed.connect(func(): if screen: screen.rebuild())
 
 # ------------------------------------------------------------------ page turns
@@ -63,13 +63,13 @@ func go(name_: String, data := {}) -> void: turn(func(): show_screen(name_, data
 func show_screen(name_: String, data := {}) -> void:
 	_clear()
 	var s := Screen.new(); s.kind = name_; s.data = data; s.main = self
-	if name_ in ["title", "shop", "camp", "name", "result"]:
+	if name_ in ["title", "shop", "camp", "name", "result", "words"]:
 		var w: String = data.get("world", Data.ORDER[mini(Save.d.unlocked, 4)] if name_ == "title" else world)
 		if back == null or back.world != w: _drop_back(); back = Backstage.new(); add_child(back); back.start(w)
 		back.pose_for(name_)
 	else: _drop_back()
 	screen = s; ui.add_child(s)
-	Snd.music(Data.w(world).music if name_ == "result" else ("ending" if name_ == "ending" else "title"))
+	Snd.music(Data.w(world).music if name_ in ["result", "words"] else ("ending" if name_ == "ending" else "title"))
 
 func run(w: String, resume := {}) -> void:
 	world = w; _clear(); _drop_back()
@@ -79,7 +79,7 @@ func run(w: String, resume := {}) -> void:
 	r.finished.connect(func(bag: Array):
 		_bank(r); last_run = {bag = bag}; go("camp", {bag = bag, world = w}))
 	r.died.connect(func():
-		_bank(r); last_run = {dist = maxf(0, r.dist() - 8.0), ei = r.ei, bag = r.bag, won = r.won}
+		_bank(r); last_run = r.saved()
 		overlay("lose", {at = "run"}))
 	if resume.is_empty() and Snd.say("w_" + w) >= 0: _chapter(w)
 func _chapter(w: String) -> void:
@@ -89,6 +89,7 @@ func _chapter(w: String) -> void:
 	for n in [r, l]:
 		var tw: Tween = n.create_tween(); tw.tween_interval(3.4); tw.tween_property(n, "modulate:a", 0.0, .35); tw.tween_callback(n.queue_free)
 func _bank(r: RunScene) -> void:
+	if args.has("bot"): print("BANK %s coins %d of %d laid, wolf fetched %d, creatures %d, length %d" % [world, r.got_coins, r.laid_coins, r.fetched, r.caught.size(), r.length])
 	Save.d.coins += r.got_coins; r.got_coins = 0; Save.d.xp += r.got_xp; r.got_xp = 0; Save.put()
 func boss(w: String, bag: Array) -> void:
 	world = w; _clear(); _drop_back(); last_run = {bag = bag}
@@ -97,7 +98,7 @@ func boss(w: String, bag: Array) -> void:
 	b.died.connect(func(): overlay("lose", {at = "boss"}))
 	b.finished.connect(func(st: Dictionary):
 		var n: int = Data.w(w).num; var first: bool = w not in Save.d.cleared
-		var coins := 30 + 15 * n if first else 20; var l0 := Save.level()
+		var coins := (30 + 15 * n if first else 20) + Save.bonus(); var l0 := Save.level()
 		Save.d.coins += coins; Save.d.xp += 60
 		if first: Save.d.cleared.append(w)
 		Save.d.unlocked = maxi(Save.d.unlocked, mini(n, 4))
@@ -105,11 +106,15 @@ func boss(w: String, bag: Array) -> void:
 		if w == "rift": Save.d.finished = true
 		Save.put()
 		st.merge({world = w, coins = coins, up = Save.level() > l0, first = first})
-		if w == "rift": go("ending", st)
+		if w == "rift": go("words", st)
 		else: go("result", st))
 func pause() -> void:
 	if turning or get_tree().paused or scene == null: return
 	Snd.sfx("button"); get_tree().paused = true; Snd.hush(); overlay("pause")
+## Hold the page still and explain something.
+func explain(kind: String) -> void:
+	if turning or get_tree().paused or scene == null: return
+	get_tree().paused = true; overlay(kind)
 func overlay(kind: String, data := {}) -> void:
 	if screen: screen.queue_free()
 	var s := Screen.new(); s.kind = kind; s.data = data; s.main = self; screen = s; ui.add_child(s); s.modulate.a = 0; s.create_tween().tween_property(s, "modulate:a", 1.0, .2)

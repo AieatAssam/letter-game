@@ -8,13 +8,14 @@ func _process(dt: float) -> void:
 	if a.has("shot"):
 		var from := int(a.get("from", "20")); var every := int(a.get("every", "10")); var count := int(a.get("n", "1"))
 		if f >= from and (f - from) % every == 0 and n < count:
+			var me := n; n += 1
 			await RenderingServer.frame_post_draw
-			get_viewport().get_texture().get_image().save_png("%s_%03d.png" % [a.shot, n]); n += 1
-			if n >= count: get_tree().quit()
+			get_viewport().get_texture().get_image().save_png("%s_%03d.png" % [a.shot, me])
+			if me + 1 >= count: get_tree().quit()
 	if a.has("bot"): _play()
 	if a.has("verify"):      # for CI: one world and its boss, start to finish
-		if last.begins_with("result"): print("FINISH in %.0f s, coins %d" % [t, Save.d.coins]); get_tree().quit()
-		elif t > 400: print("GAVE UP at ", last); get_tree().quit(1)
+		if last.begins_with("words") and Main.me.world != "rift": print("FINISH in %.0f s, coins %d, wolf bumps %d, hurt %d" % [t, Save.d.coins, bumps, hurts]); get_tree().quit()
+		elif t > 900: print("GAVE UP at ", last); get_tree().quit(1)
 func swipe(d: Vector2) -> void:
 	var c := get_viewport().get_visible_rect().size * Vector2(.5, .6); touch(c, true)
 	drag(c + d * 30, d * 30); drag(c + d * 90, d * 60); touch(c + d * 90, false)
@@ -26,11 +27,18 @@ func _k() -> float: return DisplayServer.window_get_size().x / get_viewport().ge
 func _scr(p: Vector2) -> Vector2: return p * _k()
 func tap(p: Vector2) -> void: touch(p, true); touch(p, false)
 func note(s: String) -> void: print("BOT %6.1f %s" % [t, s])
+var bumps := 0; var hurts := 0; var _lb := 0; var _lh := 99
 var last := ""; var falls := int(Main.args.get("fall", "0"))
 func _play() -> void:
 	var m := Main.me; var s: Node = m.scene
 	var now: String = (m.screen.kind if m.screen else "") + ("/" + s.state if s else "")
 	if now != last: note(now + (" hp %d dist %d" % [s.hp, s.dist()] if s is RunScene else (" boss %.0f hearts %d" % [s.hp, s.hearts] if s is BossScene else ""))); last = now
+	if s and "wolf" in s and is_instance_valid(s.wolf):
+		var b: int = s.wolf.bumps; bumps += maxi(0, b - _lb); _lb = b
+		var hh: int = s.hp if s is RunScene else s.hearts
+		if hh < _lh: hurts += maxi(0, _lh - hh) if _lh < 90 else 0
+		_lh = hh
+	else: _lb = 0; _lh = 99
 	if m.turning or wait > 0: return
 	if m.screen and is_instance_valid(m.screen):
 		wait = .8; _menu(m.screen); return
@@ -54,7 +62,7 @@ func _menu(sc: Screen) -> void:
 		"map":
 			var c := b.filter(func(x): return x is PageCard); _press(c[mini(Save.d.unlocked, 4)])
 		"story", "ending":
-			if sc.kind == "ending" and sc.step == 2: note("ENDING REACHED coins %d level %d" % [Save.d.coins, Save.level()]); get_tree().quit(); return
+			if sc.kind == "ending" and sc.step == 2: note("ENDING REACHED coins %d level %d, wolf bumps %d, hurt %d" % [Save.d.coins, Save.level(), bumps, hurts]); get_tree().quit(); return
 			_press(b[-1])
 		"lose": falls -= 1; note("LOST coins %d, last run %s" % [Save.d.coins, str(Main.me.last_run).left(160)]); _press(b[0])
 		"pause": _press(b[0])
@@ -74,20 +82,26 @@ func _run(s: RunScene) -> void:
 		if o.kind == "tear": for k in 3: rows[o.z][k - 1] = "tear"
 		else: rows[o.z][o.lane] = o.kind
 	if rows.is_empty(): return
+	var q := maxf(1.0, s.speed / 11.0)      # act further ahead when running faster
 	var z: float = rows.keys().min(); var r: Dictionary = rows[z]; var dz := z - s.dist()
 	if r[s.lane] == "tall":
 		for k in [0, 1, -1, 2, -2]:
 			var l: int = s.lane + k
 			if l >= -1 and l <= 1 and r[l] != "tall": swipe(Vector2(signi(k), 0)); wait = .12; return
-	elif r[s.lane] in ["low", "tear"] and dz < 2.4 and dz > .8 and s.y <= 0: swipe(Vector2(0, -1)); wait = .3
-	elif r[s.lane] == "hang" and dz < 2.8 and s.slide_t <= 0: swipe(Vector2(0, 1)); wait = .3
+	elif r[s.lane] in ["low", "tear"] and dz < 2.4 * q and dz > .8 and s.y <= 0: swipe(Vector2(0, -1)); wait = .3
+	elif r[s.lane] == "hang" and dz < 2.8 * q and s.slide_t <= 0: swipe(Vector2(0, 1)); wait = .3
 func _boss(s: BossScene) -> void:
 	if s.over: return
 	if s.state == "attack":
-		var bad := []
-		for a in s.atk: if a.t < .8: bad.append(a.lane)
-		if s.lane in bad:
-			for k in [-1, 1, -2, 2]: if absi(s.lane + k) <= 1 and (s.lane + k) not in bad: swipe(Vector2(signi(k), 0)); wait = .15; return
+		var nx := {}      # the next thing to arrive
+		for a in s.atk: if a.t / a.dur < .97 and (nx.is_empty() or a.dur - a.t < nx.dur - nx.t): nx = a
+		if nx.is_empty(): return
+		var left: float = nx.dur * .94 - nx.t
+		if nx.k in ["low", "pillar"]:
+			if s.lane in nx.lanes and left < 1.0:
+				for k in [-1, 1, -2, 2]: if absi(s.lane + k) <= 1 and not (s.lane + k) in nx.lanes: swipe(Vector2(signi(k), 0)); wait = .15; return
+		elif nx.k == "floor" and left < .32 and s.y <= 0: swipe(Vector2(0, -1)); wait = .3
+		elif nx.k == "high" and left < .36 and s.slide_t <= .1: swipe(Vector2(0, 1)); wait = .3
 		return
 	if s.state == "name":
 		var g: String = s.get_meta("goal")

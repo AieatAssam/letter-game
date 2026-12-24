@@ -76,3 +76,67 @@ func pose(dt: float) -> void:
 	setp("ribbon", "wind", Vector3(lerpf(-.35, 0.0, run) - lean * .2, lerpf(-.45, .02, run), .1))
 	var tw := sin(phase * .5) * .22 * r + sin(t * 2.4) * .16 * (1.0 - r)
 	card("tail", R + Vector3(-.01, -.05, .12), -.35 + tw + .12 * r, 0.16)
+
+# ------------------------------------------------------------------ getting out of the way
+const LANE := 1.45
+const HALF := .98          # half an obstacle plus half a wolf
+var at := Vector3(.95, 0, .12); var up := 0.0; var side := 1.0; var bumps := 0; var _bad := false
+## Moves the wolf beside the hero and past whatever comes. hx, lane: the hero. v: metres a second.
+## rows: [{dz = metres ahead of the hero, k = {lane: "low" | "tear" | "hang" | "tall" | "pillar"}}]. It goes round, over or under, never through.
+func dodge(dt: float, hx: float, lane: int, rows: Array, v: float, want := INF) -> void:
+	v = maxf(v, 1.0)
+	if lane == 1: side = -1.0
+	elif lane == -1: side = 1.0
+	var close := []; var hang_near := false
+	for r in rows:
+		if r.dz > -1.0 and r.dz < v * .95: close.append(r)
+		if r.dz > -1.2 and r.dz < v * .5 and "hang" in r.k.values(): hang_near = true
+	# where to be: this side, the other side, just ahead of the hero, or any lane that is free
+	var spots := [Vector2(hx + side * HALF, 0), Vector2(hx - side * HALF, 0), Vector2(lane * LANE + side * .12, -1.15)]
+	if want != INF: spots.push_front(Vector2(want, 0))
+	for l in [0, -1, 1]: spots.append(Vector2(l * LANE, -1.15 if absf(l * LANE - hx) < .8 else 0.0))
+	var go: Vector2 = spots[0]; var found := false
+	for s in spots:
+		if absf(s.x) > LANE + .15 and close.size() or absf(s.x) > 2.5: continue
+		if not close.any(func(r): return _shut(r, s.x)): go = s; found = true; break
+	if not found and close.size():      # only the first row matters now
+		for s in spots: if absf(s.x) <= LANE + .15 and not _shut(close[0], s.x): go = s; break
+	if signf(go.x - hx) != 0 and absf(go.x - hx) > .5: side = signf(go.x - hx)
+	var cross := (at.x - hx) * (go.x - hx) < 0 and absf(at.x - go.x) > .9
+	if cross and at.y <= 0 and up <= 0 and not hang_near: up = 5.2
+	at.z = lerpf(at.z, .12 + (-1.15 if cross else go.y), 1.0 - exp(-dt * (13.0 if cross else 6.0)))
+	var nx := lerpf(at.x, go.x, 1.0 - exp(-dt * 10.0)); var low := false
+	for r in close:
+		var dz: float = r.dz + at.z
+		for l in r.k:
+			var c: float = l * LANE; var kind: String = r.k[l]
+			if kind in ["tall", "pillar"]:
+				if dz < .75 and dz > -.6 and at.y < 1.75 and absf(nx - c) < HALF + .02:       # beside it: do not step in
+					nx = c + (HALF + .02) * (signf(at.x - c) if at.x != c else 1.0) if absf(at.x - c) > .55 else at.x
+			if absf(at.x - c) > {tear = 9.0, hang = .9}.get(kind, HALF): continue
+			if kind == "hang":
+				if dz < maxf(1.6, v * .24) and dz > -.85: low = true
+			elif kind != "pillar" and dz > .05:
+				var need: float = {low = 1.0, tear = .5, tall = 2.0}[kind]; var t := dz / v
+				if t < (.46 if kind == "tall" else .32) and at.y + up * t - 11.0 * t * t < need: up = minf((need - at.y + 11.0 * t * t) / t, 11.0)
+	at.x = nx
+	if low and at.y > 0: up = minf(up, -10.0)
+	duck = move_toward(duck, 1.0 if low or Main.args.has("duck") else 0.0, dt * 11.0)
+	if at.y > 0 or up > 0:
+		at.y += up * dt; up -= 22.0 * dt
+		if at.y <= 0: at.y = 0; up = 0
+	air = at.y
+	lean = lerpf(lean, clampf((go.x - at.x) * 1.2, -1, 1), 1.0 - exp(-dt * 10.0))
+	var bad := false      # counted by the robot
+	for r in close:
+		if absf(r.dz + at.z) > .22: continue
+		for l in r.k:
+			if absf(at.x - l * LANE) < (.80 if r.k[l] != "tear" else 9.0) and ((r.k[l] == "low" and at.y < .55) or (r.k[l] == "tear" and at.y < .05) or (r.k[l] == "hang" and (duck < .7 or at.y > .2)) or (r.k[l] == "tall" and at.y < 1.4) or r.k[l] == "pillar"): bad = true
+	if bad and not _bad:
+		bumps += 1
+		if Main.args.has("bot"): print("WOLF BUMP at %s going to %s lane %d v %.1f rows %s" % [at, go, lane, v, str(close)])
+	_bad = bad
+func _shut(r: Dictionary, x_: float) -> bool:
+	var ks := []
+	for l in r.k: if absf(l * LANE - x_) < (.9 if r.k[l] == "hang" else HALF - .02): ks.append(r.k[l])
+	return "tall" in ks or "pillar" in ks or ("hang" in ks and "low" in ks)      # it cannot jump and duck at once

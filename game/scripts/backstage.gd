@@ -15,8 +15,8 @@ func _process(d: float) -> void:
 	v = move_toward(v, 5.5 if moving else 0.0, dt * 6)
 	stage.advance(dt, v * dt)
 	hero.run = clampf(v / 5.5, 0, 1) * .8; wolf.run = hero.run
-	hero.cheer = move_toward(hero.cheer, .9 if mode == "result" else 0.0, dt * 3)
-	var close := mode in ["shop", "camp", "result", "name"]; zoom = lerpf(zoom, 1.0 if close else 0.0, 1.0 - exp(-dt * 5))
+	hero.cheer = move_toward(hero.cheer, .9 if mode in ["result", "words"] else 0.0, dt * 3)
+	var close := mode in ["shop", "camp", "result", "words", "name"]; zoom = lerpf(zoom, 1.0 if close else 0.0, 1.0 - exp(-dt * 5))
 	var s := get_viewport().get_visible_rect().size; var port := s.x < s.y
 	var hz := -2.0 * (1.0 - zoom) if port else -1.2 * (1.0 - zoom)
 	hero.position = Vector3(-.62, 0, hz); wolf.position = Vector3(.40 if Save.d.wolf == 2 else .62, 0, .1 + hz)

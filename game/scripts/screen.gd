@@ -1,7 +1,7 @@
 class_name Screen extends Control
 var kind := "title"; var data := {}; var main: Main
 var vs := Vector2.ZERO; var a := Rect2(); var port := true; var born := true
-var tab := 0; var typed := ""; var step := 0; var scroll := 0.0
+var tab := 0; var typed := ""; var step := int(Main.args.get("step", "0")); var scroll := 0.0
 func _ready() -> void:
 	set_anchors_preset(PRESET_FULL_RECT); mouse_filter = MOUSE_FILTER_IGNORE if kind in ["title"] else MOUSE_FILTER_STOP
 	if kind == "name": typed = Save.d.name
@@ -78,7 +78,9 @@ func _name() -> void:
 		var t := KeyTile.new(); t.setup(ch, ks, func(): if typed.length() < 10: typed += ch; Snd.sfx("tile%d" % mini(typed.length(), 8)); rebuild())
 		_put(t, x0 + c * (ks + 8) + off, y + r * (ks + 8), p)
 	var del := UI.round_btn("i_back", ks, func(): typed = typed.left(-1); rebuild()); _put(del, x0 + (cols - 1) * (ks + 8), y + (ceili(27.0 / cols) - 1) * (ks + 8), p)
-	var ok := UI.button("That's me!", "gold", Vector2(430, 130), func(): Save.d.name = typed; Save.put(); main.go("story" if not Save.d.intro else data.get("from", "map")), 54); ok.disabled = typed.length() < 2; _put(ok, (w - 430) * .5, h - 165, p)
+	var ok := UI.button("That's me!", "gold", Vector2(430, 130), func():
+		if not Words.name_ok(typed): Snd.sfx("nope"); head.text = "Try another name"; return
+		Save.d.name = typed; Save.put(); main.go("story" if not Save.d.intro else data.get("from", "map")), 54); ok.disabled = typed.length() < 2; _put(ok, (w - 430) * .5, h - 165, p)
 func _tile(ch: String, s: float, tex := "tile_gold") -> Control:
 	var c := Control.new(); c.size = Vector2(s, s); c.mouse_filter = MOUSE_FILTER_IGNORE; c.add_child(UI.icon(tex, s))
 	var l := UI.label(ch.to_upper(), int(s * .58), UI.INK, UI.bold()); l.size = Vector2(s, s * .93); c.add_child(l); return c
@@ -122,7 +124,8 @@ func _next_story() -> void:
 func _map() -> void:
 	_paper(); _backbtn(func(): main.go("title")); _coins()
 	_text("The Storybook of Life", Rect2(a.position.x + 130, a.position.y + 6, a.size.x - 380, 100), 58, UI.INK, UI.TITLE)
-	var top := a.position.y + 140; var H := a.end.y - top; var n := 5; var g := 18.0
+	var cw := minf(a.size.x, 820.0); _put(UI.button("Challenge: " + chosen(), "teal", Vector2(cw, 100), func(): main.go("challenge", {from = "map"}), 40), (vs.x - cw) * .5, a.position.y + 128)
+	var top := a.position.y + 246; var H := a.end.y - top; var n := 5; var g := 18.0
 	for i in n:
 		var w: String = Data.ORDER[i]; var c := Data.w(w); var open: bool = i <= Save.d.unlocked; var done: bool = w in Save.d.cleared
 		var r := Rect2(a.position.x, top + i * (H + g) / n, a.size.x, (H + g) / n - g) if port else Rect2(a.position.x + i * (a.size.x + g) / n, top, (a.size.x + g) / n - g, H)
@@ -130,6 +133,35 @@ func _map() -> void:
 		b.pressed.connect(func(): if open: main.turn(func(): main.run(w)))
 		_put(b, r.position.x, r.position.y)
 		if born: UI.pop(b, .85, .35, .08 * i)
+
+# ------------------------------------------------------------------ choose your own challenge
+const LEVELS := ["Gentle", "Steady", "Brave", "Heroic"]
+const DIALS := [
+	["Running", "run", ["Slower, with more room to dodge and more time to catch creatures.", "A lively run. Bosses throw a mix of things at you.", "Faster and longer, with less time to catch creatures.", "Very fast, very long, and bosses throw more at you."]],
+	["Spelling", "spell", ["Weaker bosses that wait longer before they strike.", "Every word counts. Bosses strike now and then.", "Stronger bosses. Three-letter words only hit half as hard.", "The toughest bosses. Three-letter words barely tap them."]]]
+static func chosen() -> String:
+	var r: String = LEVELS[Save.lv("run")]; var s: String = LEVELS[Save.lv("spell")]
+	return r if r == s else "%s running, %s spelling" % [r, s.to_lower()]
+func _challenge() -> void:
+	var from: String = data.get("from", "map"); var over := from in ["pause", "lose"]
+	if over: _fade(.7)
+	else: _paper()
+	var w := minf(vs.x - 40, 1000.0); var h := 1000.0; var p := UI.panel(Vector2(w, h)); _put(p, (vs.x - w) * .5, (vs.y - h) * .5)
+	_text("Choose your own challenge", Rect2(70, 44, w - 140, 80), 58, UI.INK, UI.TITLE, 0, p)
+	_text("Change it whenever you like. You keep everything you have won.", Rect2(70, 122, w - 140, 46), 34, UI.INK, null, 0, p)
+	var y := 192.0; var bw := (w - 116) / 4.0
+	for d in DIALS:
+		_text(d[0], Rect2(70, y, w - 140, 60), 48, UI.INK, UI.bold(), 0, p)
+		for i in 4:
+			var b := UI.button(LEVELS[i], "gold" if Save.lv(d[1]) == i else "cream", Vector2(bw - 8, 124), func():
+				Save.d[d[1] + "_lv"] = i; Save.put()
+				if over and main.scene and not main.scene.over: main.scene.retune()
+				rebuild(), 44); _put(b, 58 + i * bw + 4, y + 66, p)
+		_text(d[2][Save.lv(d[1])], Rect2(70, y + 196, w - 140, 54), 36, UI.INK, null, 0, p); y += 280
+	_text("Bonus for each boss you beat: +%d coins" % Save.bonus() if Save.bonus() else "Brave and Heroic earn bonus coins from every boss", Rect2(70, y - 4, w - 140, 50), 36, UI.CORAL if Save.bonus() else UI.INK, UI.bold(), 0, p)
+	_put(UI.button("Ready", "gold", Vector2(minf(w - 130, 520), 130), func():
+		if over: main.overlay(from, {at = data.get("at", "run"), again = true})
+		else: main.go(from), 58), (w - minf(w - 130, 520)) * .5, h - 192, p)
 
 # ------------------------------------------------------------------ wardrobe and wolf
 func _shop() -> void:
@@ -228,14 +260,18 @@ func _book() -> void:
 # ------------------------------------------------------------------ settings
 func _settings() -> void:
 	_paper(); _backbtn(func(): _leave()); _text("Settings", Rect2(a.position.x + 130, a.position.y + 6, a.size.x - 260, 100), 62, UI.INK, UI.TITLE)
-	var w := minf(vs.x - 40, 900); var rows := [["Music", "music"], ["Sounds", "sfx"], ["Story voice", "voice"], ["Gentle mode", "easy"]]; var y := a.position.y + 150; var x := (vs.x - w) * .5
-	var rh := minf(150.0, (a.end.y - y - 260) / 5.0)
-	_put(UI.panel(Vector2(w, rh * 5 + 230)), x, y - 10); x += 58; w -= 116; y += 50
+	var w := minf(vs.x - 40, 900); var rows := [["Music", "music"], ["Sounds", "sfx"], ["Story voice", "voice"]]; var y := a.position.y + 150; var x := (vs.x - w) * .5
+	var rh := minf(140.0, (a.end.y - y - 250) / 6.0)
+	_put(UI.panel(Vector2(w, rh * 6 + 230)), x, y - 10); x += 58; w -= 116; y += 50
 	for r in rows:
-		var on: bool = Save.d[r[1]] == true if r[1] == "easy" else Save.d[r[1]] > .01
-		var l := _text(r[0], Rect2(x + 10, y, w - 300, rh * (.62 if r[1] == "easy" else .9)), 50, UI.INK, UI.bold()); l.horizontal_alignment = HORIZONTAL_ALIGNMENT_LEFT
-		if r[1] == "easy": var s := _text("Slower running, more time, kinder bosses", Rect2(x + 10, y + rh * .5, w - 290, rh * .4), 32); s.horizontal_alignment = HORIZONTAL_ALIGNMENT_LEFT
-		_put(UI.button("On" if on else "Off", "gold" if on else "cream", Vector2(230, rh - 24), func(): Save.d[r[1]] = (not on) if r[1] == "easy" else (0.0 if on else 1.0); Save.put(); rebuild(), 48), x + w - 240, y); y += rh
+		var on: bool = Save.d[r[1]] > .01
+		var l := _text(r[0], Rect2(x + 10, y, w - 300, rh * .9), 50, UI.INK, UI.bold()); l.horizontal_alignment = HORIZONTAL_ALIGNMENT_LEFT
+		_put(UI.button("On" if on else "Off", "gold" if on else "cream", Vector2(230, rh - 24), func(): Save.d[r[1]] = 0.0 if on else 1.0; Save.put(); rebuild(), 48), x + w - 240, y); y += rh
+	var cl := _text("Challenge", Rect2(x + 10, y, w - 300, rh * .62), 50, UI.INK, UI.bold()); cl.horizontal_alignment = HORIZONTAL_ALIGNMENT_LEFT
+	var cs := _text(chosen(), Rect2(x + 10, y + rh * .5, w - 290, rh * .4), 32); cs.horizontal_alignment = HORIZONTAL_ALIGNMENT_LEFT
+	_put(UI.button("Change", "teal", Vector2(230, rh - 24), func(): main.go("challenge", {from = "settings"}), 44), x + w - 240, y); y += rh
+	var hl := _text("How to play", Rect2(x + 10, y, w - 300, rh * .9), 50, UI.INK, UI.bold()); hl.horizontal_alignment = HORIZONTAL_ALIGNMENT_LEFT
+	_put(UI.button("Read", "teal", Vector2(230, rh - 24), func(): main.go("help", {from = "settings"}), 44), x + w - 240, y); y += rh
 	var nm := _text("Hero: " + (Save.d.name.capitalize() if Save.d.name != "" else "not named yet"), Rect2(x + 10, y, w - 300, rh * .9), 50, UI.INK, UI.bold()); nm.horizontal_alignment = HORIZONTAL_ALIGNMENT_LEFT
 	_put(UI.button("Change", "teal", Vector2(230, rh - 24), func(): main.go("name", {from = "settings"}), 44), x + w - 240, y); y += rh + 6
 	var sure: bool = get_meta("sure", false)
@@ -245,17 +281,20 @@ func _settings() -> void:
 
 # ------------------------------------------------------------------ overlays during play
 func _pause() -> void:
-	_fade(); var w := minf(vs.x - 120, 720.0); var h := 810.0; var p := UI.panel(Vector2(w, h)); _put(p, (vs.x - w) * .5, (vs.y - h) * .5)
+	_fade(); var w := minf(vs.x - 120, 720.0); var h := 950.0; var p := UI.panel(Vector2(w, h)); _put(p, (vs.x - w) * .5, (vs.y - h) * .5)
 	_text("The page is holding still", Rect2(84, 60, w - 168, 80), 54, UI.INK, UI.TITLE, 0, p)
-	_put(UI.button("Keep going", "gold", Vector2(w - 130, 150), func(): main.resume_game(), 60), 65, 160, p)
-	_put(UI.button("Start this page again", "teal", Vector2(w - 130, 130), func(): var wd := main.world; main.turn(func(): main.run(wd)), 46), 65, 328, p)
-	_put(UI.button("Back to the map", "cream", Vector2(w - 130, 130), func(): main.go("map"), 46), 65, 474, p)
+	_put(UI.button("Keep going", "gold", Vector2(w - 130, 140), func(): main.resume_game(), 60), 65, 146, p)
+	var y := 296.0
+	for b in [["Change the challenge", "teal", func(): main.overlay("challenge", {from = "pause"})], ["How to play", "teal", func(): main.overlay("help", {from = "pause"})], ["Start this page again", "cream", func(): var wd := main.world; main.turn(func(): main.run(wd))], ["Back to the map", "cream", func(): main.go("map")]]:
+		_put(UI.button(b[0], b[1], Vector2(w - 130, 104), b[2], 44), 65, y, p); y += 113
 	var x := w * .5 - 170
 	for k in [["i_music", "music"], ["i_sound", "sfx"], ["i_voice", "voice"]]:
-		var b := UI.round_btn(k[0], 104, func(): Save.d[k[1]] = 0.0 if Save.d[k[1]] > .01 else 1.0; Save.put(); rebuild()); b.modulate.a = 1.0 if Save.d[k[1]] > .01 else .42; _put(b, x, 622, p); x += 118
+		var b := UI.round_btn(k[0], 104, func(): Save.d[k[1]] = 0.0 if Save.d[k[1]] > .01 else 1.0; Save.put(); rebuild()); b.modulate.a = 1.0 if Save.d[k[1]] > .01 else .42; _put(b, x, 760, p); x += 118
 func _lose() -> void:
-	_fade(.5); Snd.say("lose"); _coins(); if main.scene: main.scene.box.hide()
-	var at: String = data.at; var cost := 40 if at == "run" else 50; var w := minf(vs.x - 80, 860.0); var h := 780.0
+	_fade(.5); _coins()
+	if born and not data.has("again"): Snd.say("lose")
+	if main.scene: main.scene.box.hide()
+	var at: String = data.at; var cost := 50 if at == "run" else 60; var w := minf(vs.x - 80, 860.0); var h := 890.0
 	var p := UI.panel(Vector2(w, h)); _put(p, (vs.x - w) * .5, (vs.y - h) * .5)
 	_text("Every story can turn back a page", Rect2(84, 64, w - 168, 80), 54, UI.INK, UI.TITLE, 0, p)
 	_text("Coins take you back to %s, with every letter you won." % ("the spot where you fell" if at == "run" else "the boss"), Rect2(84, 150, w - 168, 110), 40, UI.INK, null, 0, p, true)
@@ -263,8 +302,9 @@ func _lose() -> void:
 	var b := UI.button("Go back for %d" % cost, "gold", Vector2(w - 130, 150), func():
 		Save.d.coins -= cost; Save.put(); var lr := main.last_run
 		main.turn(func(): main.run(wd, lr) if at == "run" else main.boss(wd, lr.bag)), 58, "coin"); b.disabled = not can; b.sound = "buy"; _put(b, 65, 280, p)
-	_put(UI.button("Start the page again, free", "teal", Vector2(w - 130, 130), func(): main.turn(func(): main.run(wd)), 46), 65, 446, p)
-	_put(UI.button("Back to the map", "cream", Vector2(w - 130, 112), func(): main.go("map"), 42), 65, 592, p)
+	_put(UI.button("Start the page again, free", "teal", Vector2(w - 130, 130), func(): main.turn(func(): main.run(wd)), 46), 65, 452, p)
+	_put(UI.button("Back to the map", "cream", Vector2(w - 130, 112), func(): main.go("map"), 42), 65, 712, p)
+	_put(UI.button("Change the challenge", "teal", Vector2(w - 130, 118), func(): main.overlay("challenge", {from = "lose", at = at}), 46), 65, 586, p)
 
 # ------------------------------------------------------------------ after a boss
 func _result() -> void:
@@ -283,7 +323,7 @@ func _result() -> void:
 	var sp := Save.level_span(); var f := clampf((Save.d.xp - sp.x) / (sp.y - sp.x), 0, 1); y += 96
 	var bar := Control.new(); bar.mouse_filter = MOUSE_FILTER_IGNORE; _put(bar, 110, y, p); bar.draw.connect(func(): bar.draw_line(Vector2(0, 14), Vector2(w - 220, 14), UI.INK, 30, true); bar.draw_line(Vector2(0, 14), Vector2(w - 220, 14), Color("efdcc0"), 20, true); bar.draw_line(Vector2(0, 14), Vector2((w - 220) * f, 14), Color("e8a92c"), 20, true))
 	if data.get("up", false): _text("Level up!" + (" You have a new heart!" if Save.level() in [3, 6] else ""), Rect2(80, y + 40, w - 160, 50), 38, UI.CORAL, UI.bold(), 0, p)
-	_put(UI.button("Next page", "gold", Vector2(w - 130, 140), func(): main.go("map"), 58), 65, h - 204, p)
+	_put(UI.button("See your words", "gold", Vector2(w - 130, 140), func(): main.go("words", data), 58), 65, h - 204, p)
 
 # ------------------------------------------------------------------ everyone is saved
 const END := [["The words flew home, and everyone was saved.", "home"], ["The tear closed, and the colour came flooding back.", "saved"], ["And %s and the wolf walked back into their own story.", "saved"]]
@@ -303,3 +343,73 @@ func _ending() -> void:
 		var rb := UI.ribbon("The End", minf(vs.x - 100, 760)); _put(rb, (vs.x - rb.size.x) * .5, a.position.y + 40); UI.pop(rb, .4, .5, .4)
 	_text(e if not last else e + "\nFrom an idea by a very brave young author.", Rect2(a.position.x + 20, pr.end.y + 8, a.size.x - 40 - (0 if port else 170), th - (130 if port else 40)), 48, UI.INK, UI.body(), 0, self, true)
 	_put(UI.round_btn("i_play" if not last else "i_home", 124, func(): _end_next(last), "round_gold"), a.end.x - 124, a.end.y - 124)
+
+# ------------------------------------------------------------------ every word you threw, what it means and how hard it hit
+static func amount(h: float) -> String:
+	var f := h - floorf(h); var t := "" if f < .1 else ("¼" if f < .3 else ("½" if f < .6 else "¾"))
+	return (str(int(h)) if h >= 1 or t == "" else "") + t
+func _words() -> void:
+	var log: Array = data.get("log", []); _coins()
+	var w := vs.x - 32 if port else minf(980.0, vs.x * .60); var h := a.size.y * (.66 if port else 1.0) - (0.0 if port else 110.0)
+	var p := UI.panel(Vector2(w, h)); _put(p, 16 if port else a.end.x - w, a.end.y - h)
+	_text("The words you threw", Rect2(80, 34, w - 160, 74), 56, UI.INK, UI.TITLE, 0, p)
+	var tot := 0.0
+	for l in log: tot += l[1]
+	_text("%d words hit %s for %s altogether" % [log.size(), Data.w(data.world).boss, amount(tot)], Rect2(80, 104, w - 160, 44), 34, UI.INK, null, 0, p)
+	var y0 := 158.0; var foot := 176.0; var rh := 128.0; var per := maxi(2, int((h - y0 - foot) / rh)); rh = (h - y0 - foot) / per
+	var pages := maxi(1, ceili(log.size() / float(per))); step = clampi(step, 0, pages - 1)
+	if not has_meta("mean"): set_meta("mean", Words.meanings(log.map(func(l): return l[0])))
+	var mean: Dictionary = get_meta("mean"); var top := 0.0
+	for l in log: top = maxf(top, l[1])
+	for i in per:
+		var k := step * per + i
+		if k >= log.size(): break
+		var e: Array = log[k]; var y := y0 + i * rh; var m: String = mean.get(e[0], "")
+		var ln := ColorRect.new(); ln.color = Color(UI.INK, .16); ln.size = Vector2(w - 130, 2); ln.mouse_filter = MOUSE_FILTER_IGNORE; _put(ln, 65, y, p)
+		var t := _text(e[0].to_upper(), Rect2(70, y + 8, w - 330, 50), 44, UI.CORAL if e[1] >= top and top > 1 else UI.INK, UI.bold(), 0, p); t.horizontal_alignment = HORIZONTAL_ALIGNMENT_LEFT
+		var b := _text("hit for " + amount(e[1]), Rect2(w - 260, y + 8, 190, 50), 38, UI.TEAL, UI.bold(), 0, p); b.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
+		if m.begins_with("("): m = "from %s: %s" % [m.get_slice(")", 0).substr(1), m.substr(m.find(")") + 2)]
+		var d := _text(m if m != "" else "A real word, but my dictionary has no meaning for it.", Rect2(70, y + 56, w - 140, rh - 60), 31, UI.INK if m != "" else Color(UI.INK, .6), null, 0, p, true)
+		d.horizontal_alignment = HORIZONTAL_ALIGNMENT_LEFT; d.vertical_alignment = VERTICAL_ALIGNMENT_TOP; d.add_theme_constant_override("line_spacing", -6); d.max_lines_visible = 2
+	if pages > 1:
+		var bk := UI.round_btn("i_back", 118, func(): step -= 1; rebuild()); bk.disabled = step == 0; _put(bk, 60, h - 162, p)
+		var fw := UI.round_btn("i_play", 118, func(): step += 1; rebuild()); fw.disabled = step >= pages - 1; _put(fw, 260, h - 162, p)
+		_text("%d/%d" % [step + 1, pages], Rect2(180, h - 162, 78, 110), 36, UI.INK, UI.bold(), 0, p)
+	var nx := 400.0 if pages > 1 else 65.0
+	_put(UI.button("Next page", "gold", Vector2(w - nx - 65, 126), func(): main.go("ending", data) if data.world == "rift" else main.go("map"), 52), nx, h - 168, p)
+
+# ------------------------------------------------------------------ how to play, and what a howl is
+const HOWL := ["Stuck for a word? Tap the wolf's howl.", "Your wolf looks through your letters, finds a real word, and lays it out for you. Then swipe up to throw it."]
+static func howls() -> String: return "You can howl twice in every boss fight, because yours is a storm wolf." if Save.d.wolf >= 2 else "You can howl once in every boss fight. A storm wolf can howl twice."
+func _howl() -> void:
+	_fade(.6); var w := minf(vs.x - 60, 880.0); var h := 830.0; var p := UI.panel(Vector2(w, h)); _put(p, (vs.x - w) * .5, (vs.y - h) * .5)
+	var ic := UI.icon("round_gold", 170); _put(ic, w * .5 - 85, 50, p); _put(UI.icon("i_howl", 170), w * .5 - 85, 46, p)
+	_text("The wolf's howl", Rect2(80, 226, w - 160, 74), 58, UI.INK, UI.TITLE, 0, p)
+	_text(HOWL[0], Rect2(80, 306, w - 160, 56), 44, UI.CORAL, UI.bold(), 0, p)
+	_text(HOWL[1], Rect2(90, 366, w - 180, 160), 40, UI.INK, null, 0, p, true)
+	_text(howls(), Rect2(90, 526, w - 180, 110), 38, UI.INK, UI.bold(), 0, p, true)
+	_put(UI.button("Got it!", "gold", Vector2(minf(w - 130, 520), 130), func(): main.resume_game(), 58), (w - minf(w - 130, 520)) * .5, h - 188, p)
+	if born: UI.pop(p, .8, .3)
+func _help() -> void:
+	var over: bool = data.get("from", "") == "pause"
+	if over: _fade(.7)
+	else: _paper()
+	var pages := [
+		["Running", [["arrow", 0.0, "Swipe up to jump low things and rips in the path."], ["arrow", PI, "Swipe down to slide under things that hang."], ["arrow", PI * .5, "Swipe sideways to step round tall things."], ["i_paw", 0.0, "Creatures carry stolen words. Swipe the arrows they show to win a word and its letters."]]],
+		["Boss fights", [["i_up", 0.0, "Tap letters to spell a word, then swipe up to throw it. Longer and rarer words hit harder."], ["i_shuffle", 0.0, "Mixes your letters up, so you can see new words."], ["i_howl", 0.0, HOWL[0] + " " + HOWL[1] + " " + howls()], ["heart", 0.0, "When the purple line is full, the boss strikes. Jump, crouch or step aside. A hit pushes the purple back." + (" Three-letter words only tap, but push it back a lot." if Save.lv("spell") >= 2 else "")]]]]
+	var w := minf(vs.x - 40, 1000.0); var h := minf(a.size.y, 1240.0); var p := UI.panel(Vector2(w, h)); _put(p, (vs.x - w) * .5, (vs.y - h) * .5)
+	var pg: Array = pages[step]; _text(pg[0], Rect2(80, 40, w - 160, 80), 60, UI.INK, UI.TITLE, 0, p)
+	var y := 136.0; var hs := [1.0, 1.0, 1.0, 1.0] if step == 0 else [1.0, .75, 1.55, 1.2]; var tot := 0.0
+	for k in hs: tot += k
+	for i in 4:
+		var r: Array = pg[1][i]; var rh: float = (h - 136 - 196) * hs[i] / tot; var s := minf(130.0, rh - 10)
+		if r[0].begins_with("i_"): _put(UI.icon("round", s), 70, y + (rh - s) * .5, p)
+		var ic := UI.icon(r[0], s); ic.pivot_offset = Vector2(s, s) * .5; ic.rotation = r[1]; _put(ic, 70, y + (rh - s) * .5, p)
+		var fs := 40
+		while fs > 26 and UI.body().get_multiline_string_size(r[2], HORIZONTAL_ALIGNMENT_LEFT, w - 300, fs).y > rh - 6: fs -= 1
+		var l := _text(r[2], Rect2(222, y, w - 296, rh), fs, UI.INK, null, 0, p, true); l.horizontal_alignment = HORIZONTAL_ALIGNMENT_LEFT; y += rh
+	var bw := (w - 150) * .5
+	_put(UI.button("Boss fights" if step == 0 else "Running", "teal", Vector2(bw, 124), func(): step = 1 - step; rebuild(), 46), 65, h - 176, p)
+	_put(UI.button("Done", "gold", Vector2(bw, 124), func():
+		if over: main.overlay("pause")
+		else: main.go(data.get("from", "settings")), 50), 85 + bw, h - 176, p)

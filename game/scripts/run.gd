@@ -1,6 +1,5 @@
 class_name RunScene extends Node
 ## One world: run, dodge, catch creatures, win the stolen words back.
-var wduck := 0.0
 var pad_tex: Texture2D = Data.tex("paper", "wolf/pad")     # held here so it outlives the draw call
 signal finished(bag: Array)
 signal died
@@ -9,13 +8,17 @@ const LANE := 1.45
 const G := 24.0
 const JUMP := 8.2
 var world := "paper"; var cfg := {}
-var wz := 0.0; var said: Control
+var said: Control
 var stage: Stage; var hero: Hero; var wolf: Wolf
 var hud: CanvasLayer; var box: Control
 var swipe := Swipe.new()
 var rng := RandomNumberGenerator.new()
 var lane := 0; var x := 0.0; var y := 0.0; var vy := 0.0; var slide_t := 0.0; var queued := Vector2i.ZERO; var queued_t := 0.0
-var wx := .95; var wy := 0.0; var wvy := 0.0; var wside := 1.0
+var rest := 0.0           # seconds until the wolf fetches another coin
+var luck := {}            # how this run is laid out: how often each pattern comes
+var events: Array = []    # {z, k, laid, told}
+var gifts: Array = []     # places of the heart gifts
+var fetched := 0; var laid_coins := 0
 var hp := 3; var max_hp := 3; var inv := 0.0
 var speed := 9.4; var slow := 1.0; var slow_to := 1.0
 var state := "run"; var st := 0.0; var over := false
@@ -30,11 +33,12 @@ var robbed := false; var foot := 0.0; var land_sq := 0.0
 var length := 560.0
 var start_from := 0.0
 var trans := false
+var turn_at := 0.0
 
 func start(w: String, first := false, resume := {}) -> void:
 	world = w; cfg = Data.w(w); rng.seed = randi() if not Main.args.has("seed") else int(Main.args.seed)
-	max_hp = Save.hearts(); hp = max_hp
-	speed = cfg.speed * (.84 if Save.d.easy else 1.0); length = cfg.length
+	max_hp = Save.hearts(); hp = max_hp; turn_at = rng.randf() * TAU
+	retune(); length = resume.get("length", roundf(cfg.length * Save.by("run", [1.45, 1.75, 2.2, 2.7])))
 	stage = Stage.new(); add_child(stage); stage.setup(w, rng.randi() % 1000)
 	hero = Hero.new(); stage.add_child(hero); wolf = Wolf.new(); stage.add_child(wolf)
 	var from: String = Data.ORDER[maxi(0, cfg.num - 2)]
@@ -43,13 +47,11 @@ func start(w: String, first := false, resume := {}) -> void:
 		var b := stage.blob(.86 if p == hero else .70, .50 if p == hero else 1.05, .50); b.position.y = .016; stage.add_child(b); p.set_meta("blob", b)
 	smash = 1 if Save.d.wolf >= 1 else 0
 	if first: tut = [["low", Vector2i(0, -1), "Swipe up to jump"], ["hang", Vector2i(0, 1), "Swipe down to slide"], ["tall", Vector2i(1, 0), "Swipe sideways to dodge"]]
-	var n: int = cfg.words.size()
-	var kinds := [0, 1, 2, 1, 3] if cfg.num < 3 else [1, 2, 0, 3, 2]
-	for i in n: enc.append({z = 130.0 + (length - 170.0) * i / (n - 1.0), c = kinds[i % 5], w = cfg.words[i]})
+	_story_of(resume)
 	if not resume.is_empty():
 		start_from = resume.dist; ei = resume.ei; bag = resume.bag; won = resume.won; got_coins = 0
 		plan_z = start_from + 30.0; robbed = true
-		for i in range(ei, n):
+		for i in range(ei, enc.size()):
 			if enc[i].w[0] != "": stage.stolen[enc[i].w[0]] = true
 		stage.travel = start_from
 		for k in stage.next: stage.next[k] = start_from
@@ -59,10 +61,42 @@ func start(w: String, first := false, resume := {}) -> void:
 	swipe.swiped.connect(_on_swipe)
 	Snd.music(cfg.music)
 
-func _level() -> float: return lerpf(cfg.get("keep", .10), 1.0, pow(float(won.size()) / cfg.words.size(), .8))
+## Take up the chosen challenge; also called when it changes in the middle of a run.
+func retune() -> void: speed = cfg.speed * Save.by("run", [.84, 1.0, 1.13, 1.27])
+## Every word won brings most of the paint back at once, and the last one all of it.
+func _level() -> float:
+	if won.is_empty(): return cfg.get("keep", .10)
+	return lerpf(.94, 1.08, (won.size() - 1.0) / maxf(1.0, enc.size() - 1.0))
+## No two runs alike: which words are stolen, who carries them, what the page likes to throw, and what Rift does on the way.
+func _story_of(resume: Dictionary) -> void:
+	for k in PATTERNS: luck[k] = PATTERNS[k][Save.lv("run")] * rng.randf_range(.25, 1.75)
+	if resume.has("enc"): enc = resume.enc.map(func(e): return {z = e.z, c = e.c, w = e.w})
+	else:
+		var n: int = Save.by("run", [6, 7, 8, 10]); var ws := []; var more: Array = cfg.more.duplicate()
+		for c in cfg.words: ws.append([c[0], c[1][rng.randi() % c[1].size()]])
+		while ws.size() < n: ws.append(["", more.pop_at(rng.randi() % more.size())])
+		for i in n: var j := rng.randi() % n; var t: Array = ws[i]; ws[i] = ws[j]; ws[j] = t
+		var last := -1
+		for i in n:
+			var pool: Array = [0, 0, 1, 1, 2, 2, 3] if cfg.num < 3 else [0, 1, 1, 2, 2, 3, 3]
+			var c: int = pool[rng.randi() % pool.size()]
+			while c == last: c = pool[rng.randi() % pool.size()]
+			if i == 0 and c > 1: c = rng.randi() % 2
+			last = c; enc.append({z = 130.0 + (length - 170.0) * i / (n - 1.0) + (rng.randf_range(-9, 9) if i > 0 and i < n - 1 else 0.0), c = c, w = ws[i]})
+	var kinds := EVENTS.keys(); var bag_ := []
+	for i in enc.size() - 1:
+		if bag_.is_empty():
+			bag_ = kinds.duplicate()
+			for a in bag_.size(): var b := rng.randi() % bag_.size(); var t: String = bag_[a]; bag_[a] = bag_[b]; bag_[b] = t
+		if rng.randf() < .72 and enc[i + 1].z - enc[i].z > 94.0: events.append({z = enc[i].z + 33.0, k = bag_.pop_back(), laid = false, told = false})
+	for f in ([.36, .72] if length > 900 else [.55]): gifts.append(length * f)
+func saved() -> Dictionary: return {dist = maxf(0, dist() - 8.0), ei = ei, bag = bag, won = won, length = length, enc = enc.map(func(e): return {z = e.z, c = e.c, w = e.w})}
 func dist() -> float: return stage.travel
 
 # ------------------------------------------------------------------ the page is laid out ahead of the runner
+# how often each pattern comes at [Gentle, Steady, Brave, Heroic]
+const PATTERNS := {one = [1.2, 1.0, .8, .6], two = [1.0, 1.0, 1.0, 1.0], lows = [.9, .8, .8, .8], hangs = [.9, .8, .8, .8], tear = [.6, .7, .7, .7], mix = [.3, .6, .9, 1.1], island = [.7, .5, .4, .3], hop_duck = [.0, .4, .8, 1.1], weave = [.0, .4, .8, 1.1]}
+const EVENTS := {coins = ["A shower of coins!", false], rips = ["Rift is ripping up the path!", true], gallery = ["Keep low!", false], weave = ["Zigzag!", false], storm = ["Rift's lightning!", true]}
 func _safe_zone(z: float) -> bool:
 	if z > length - 14: return false
 	for e in enc:
@@ -71,7 +105,7 @@ func _safe_zone(z: float) -> bool:
 func _plan() -> void:
 	while plan_z < stage.travel + 80.0:
 		var z := plan_z
-		var gap: float = speed * lerpf(1.45, 1.12, clampf((cfg.num - 1) / 4.0 + z / length * .35, 0, 1)) * (1.2 if Save.d.easy else 1.0)
+		var gap: float = speed * lerpf(1.45, 1.12, clampf((cfg.num - 1) / 4.0 + z / length * .35, 0, 1)) * Save.by("run", [1.2, 1.0, .95, .90])
 		if not _safe_zone(z):
 			plan_z += 6.0; continue
 		if tut.size() and z < 100.0 and obs.size() + ei < 40 and not has_meta("t%d" % int(z)):
@@ -79,18 +113,57 @@ func _plan() -> void:
 			set_meta("t%d" % int(z), true)
 			_coins(0, z + 8, 5); _coins(0, z + 29, 5); _coins(1, z + 38, 6)
 			plan_z += 66.0; continue
-		var r := rng.randf(); var L := [-1, 0, 1]
+		var ev := events.filter(func(e): return not e.laid and z >= e.z and z < e.z + 20.0)
+		if ev.size(): ev[0].laid = true; ev[0].z = z; plan_z += _event(ev[0].k, z, gap); continue
+		var L := [-1, 0, 1]
 		for i in 3:
 			var j := rng.randi() % 3; var t: int = L[i]; L[i] = L[j]; L[j] = t
-		if r < .22:
-			_row([["tall", L[0]]], z); _coins(L[1], z - 3, 5)
-			if cfg.num > 1: _row([["low", L[1]]], z)
-		elif r < .42: _row([["tall", L[0]], ["tall", L[1]]], z); _coins(L[2], z - 4, 6)
-		elif r < .58: _row([["low", L[0]], ["low", L[1]], ["low", L[2]]] if rng.randf() < .5 else [["low", L[0]], ["low", L[1]], ["tall", L[2]]], z); _arc(L[0], z)
-		elif r < .74: _row([["hang", L[0]], ["hang", L[1]], ["tall", L[2]]] if rng.randf() < .6 else [["hang", -1], ["hang", 0], ["hang", 1]], z); _coins(L[0], z - 3, 6, .35)
-		elif r < .88: _row([["tear", 0]], z); _arc(L[0], z)
-		else: _row([["low", L[0]], ["hang", L[1]], ["tall", L[2]]], z); _coins(L[1], z - 3, 6, .35)
+		if gifts.size() and z > gifts[0]:
+			gifts.pop_front(); _row([["tall", L[0]], ["tall", L[1]]], z); _coin(L[2], z, .6, true); plan_z += gap; continue
+		var tot := 0.0; var pick := "one"
+		for k in luck: tot += luck[k]
+		var q := rng.randf() * tot
+		for k in luck:
+			q -= luck[k]
+			if q <= 0: pick = k; break
+		var room := _safe_zone(z + gap) and _safe_zone(z + gap * 2.0)
+		if pick in ["hop_duck", "weave"] and not room: pick = "two"
+		match pick:
+			"one":
+				_row([["tall", L[0]], ["low", L[1]]] if cfg.num > 1 else [["tall", L[0]]], z); _coins(L[1], z - 3, 4)
+			"two": _row([["tall", L[0]], ["tall", L[1]]], z); _coins(L[2], z - 4, 5)
+			"lows": _row([["low", L[0]], ["low", L[1]], ["low", L[2]]] if rng.randf() < .5 else [["low", L[0]], ["low", L[1]], ["tall", L[2]]], z); _arc(L[0], z)
+			"hangs": _row([["hang", L[0]], ["hang", L[1]], ["tall", L[2]]] if rng.randf() < .6 else [["hang", -1], ["hang", 0], ["hang", 1]], z); _coins(L[0], z - 3, 5, .35)
+			"tear": _row([["tear", 0]], z); _arc(L[0], z)
+			"mix": _row([["low", L[0]], ["hang", L[1]], ["tall", L[2]]], z); _coins(L[1], z - 3, 4, .35)
+			"island": _coins(L[0], z - 3, 4); _coins(L[1], z + 3, 4)
+			"hop_duck":
+				_row([["low", -1], ["low", 0], ["low", 1]], z); _row([["hang", -1], ["hang", 0], ["hang", 1]], z + gap * .95); _arc(L[0], z); plan_z += gap * .95
+			"weave":
+				_row([["tall", L[0]], ["tall", L[1]]], z); _row([["tall", L[2]], ["tall", L[0]]], z + gap * .9); _coins(L[2], z - 3, 3); _coins(L[1], z + gap * .9 - 2, 3); plan_z += gap * .9
 		plan_z += gap * rng.randf_range(.95, 1.2)
+## A stretch of path with a mood of its own. Returns how long it is.
+func _event(k: String, z: float, gap: float) -> float:
+	var l := rng.randi_range(-1, 1); var g := gap * .92
+	match k:
+		"coins":
+			for i in 16:
+				_coin(l, z + i * 2.1, .45 + (.9 * absf(sin(i * .8)) if i % 8 > 3 else 0.0))
+				if i % 5 == 4: l = clampi(l + (1 if rng.randf() < .5 else -1), -1, 1) if l == 0 else 0
+			return 40.0
+		"rips":
+			for i in 3: _row([["tear", 0]], z + i * g); _arc(rng.randi_range(-1, 1), z + i * g)
+		"gallery":
+			for i in 3: _row([["hang", -1], ["hang", 0], ["hang", 1]], z + i * g); _coins(l, z + i * g - 1, 3, .35)
+		"weave", "storm":
+			for i in 3:
+				var a := l
+				while a == l: a = rng.randi_range(-1, 1)
+				l = a if absi(a - l) == 1 else 0
+				var ks := []
+				for q in [-1, 0, 1]: if q != l: ks.append(["bolt" if k == "storm" else "tall", q])
+				_row(ks, z + i * g); _coins(l, z + i * g - 1.5, 3)
+	return g * 3.0 + 4.0
 func _row(a: Array, z: float) -> void:
 	var hc: Array = cfg.hang[rng.randi() % cfg.hang.size()]; var line_y := 0.0
 	for o in a:
@@ -98,20 +171,20 @@ func _row(a: Array, z: float) -> void:
 		if kind == "tear":
 			n = stage.tear(5.3, 2.5, rng.randf() * 50.0); yy = .012; b = null
 		else:
-			var c: Array = hc if kind == "hang" else cfg[kind][rng.randi() % cfg[kind].size()]
+			var c: Array = hc if kind == "hang" else (["rift:atk_up", 2.7] if kind == "bolt" else cfg[kind][rng.randi() % cfg[kind].size()])
 			if kind == "hang": line_y = c[1] + c[2] - 14.0 * c[1] / Data.tex(world, c[0]).get_height() * 2.0
-			n = stage.card(c[0], c[1], 0.0, {rob_amt = .5} if kind != "hang" else {rob_amt = .5, swing = line_y, melt = 1.0})
+			n = stage.card(c[0], c[1], 0.0, {rob_amt = 0.0} if kind == "bolt" else {rob_amt = .5} if kind != "hang" else {rob_amt = .5, swing = line_y, melt = 1.0})
 			if kind != "hang" and rng.randf() < .5: n.scale.x *= -1
 			if absf(n.scale.x) > 1.42 and kind != "hang": n.scale *= Vector3(1.42 / absf(n.scale.x), 1.42 / absf(n.scale.x), 1)
 			if kind == "hang": yy = c[2] if c.size() > 2 else 1.0
 			b = stage.blob(absf(n.scale.x) * 1.2, .75 if kind != "hang" else .5, .5 if kind != "hang" else .3)
 			stage.put(b, ln * LANE, z - .06, .02)
 		stage.put(n, ln * LANE, z, yy)
-		obs.append({z = z, lane = ln, kind = kind, n = n, b = b, hit = false})
+		obs.append({z = z, lane = ln, kind = "tall" if kind == "bolt" else kind, bolt = kind == "bolt", n = n, b = b, hit = false})
 	if line_y > 0: stage.washing_line(z, line_y)
-func _coin(ln: float, z: float, h: float) -> void:
-	var n := stage.card("coin", .52, 0.0, {rob_amt = 0.0}); stage.put(n, ln * LANE, z, h)
-	coins.append({z = z, x = ln * LANE, y = h, n = n, got = false})
+func _coin(ln: float, z: float, h: float, heart := false) -> void:
+	var n := stage.card("heart" if heart else "coin", .78 if heart else .52, 0.0, {rob_amt = 0.0}); stage.put(n, ln * LANE, z, h)
+	coins.append({z = z, x = ln * LANE, y = h, n = n, got = false, heart = heart}); laid_coins += 1
 func _coins(ln: int, z: float, n: int, h := .45) -> void:
 	for i in n: if _safe_zone(z + i * 1.35): _coin(ln, z + i * 1.35, h)
 func _arc(ln: int, z: float) -> void:
@@ -159,8 +232,14 @@ func _process(d: float) -> void:
 	if not robbed and st > 4.6 and tut.is_empty() and state == "run": _rob()
 	if trans and st > 1.5: _become()
 	_body(k)
-	_collide()
+	_collide(k)
 	_encounters(dt)
+	for e in events:
+		if e.laid and not e.told and dist() > e.z - 22.0:
+			e.told = true; _say(EVENTS[e.k][0], 1.6, EVENTS[e.k][1])
+			if EVENTS[e.k][1]: Snd.sfx("thunder" if e.k == "storm" else "tear", 1, -3); stage.cam_shake = .6
+	# the path winds its own way each time
+	RenderingServer.global_shader_parameter_set("bend", cfg.curve + Vector2(.0011 * sin(dist() * .011 + turn_at), .0003 * sin(dist() * .007 + turn_at * 2.0)))
 	_tutorial()
 	_puppets(k)
 	_hud_tick(dt)
@@ -179,51 +258,34 @@ func _body(dt: float) -> void:
 				if queued.y < 0: _jump()
 				else: slide_t = .68; Snd.sfx("slide", 1, -3)
 	slide_t = maxf(0, slide_t - dt); inv = maxf(0, inv - dt); land_sq = maxf(0, land_sq - dt * 6)
-	# the wolf keeps to the hero's free side and hops whatever is in its way
-	if lane == 1: wside = -1.0
-	elif lane == -1: wside = 1.0
-	# changing sides, it bounds across just ahead of the hero
-	var over := absf(wx - (x + wside * .98)) > .9
-	if over and wy <= 0 and wvy <= 0 and slide_t <= 0: wvy = 5.2
-	wz = lerpf(wz, -1.0 if over else 0.0, 1.0 - exp(-dt * (13.0 if over else 5.0)))
-	wx = lerpf(wx, x + wside * .98, 1.0 - exp(-dt * 7.5))
-	var clear := true; var duck := false
+	var rows := {}; var v := speed * (1.0 + .16 * clampf(dist() / length, 0, 1))
 	for o in obs:
-		var dz: float = o.z - dist() - .1
-		if dz > -.6 and dz < 3.4 and (o.kind == "tear" or absf(o.lane * LANE - wx) < .95) and not o.hit:
-			if o.kind == "low" or o.kind == "tear":
-				if dz < 2.6 and wy <= 0 and wvy <= 0: wvy = 7.6
-			elif o.kind == "hang": if dz < 2.4 and dz > -.5: duck = true
-			elif o.kind == "tall": clear = false; wside = -wside if absf(x - wside * .98) < 1.6 and dz > 2.6 else wside
-	wduck = move_toward(wduck, 1.0 if duck or Main.args.has("duck") else 0.0, dt * 8.0)
-	if not clear: wx = lerpf(wx, x + wside * .55, 1.0 - exp(-dt * 9.0))
-	if wy > 0 or wvy > 0:
-		wy += wvy * dt; wvy -= 22.0 * dt
-		if wy <= 0: wy = 0; wvy = 0
+		if o.hit or o.z - dist() > v: continue
+		if not rows.has(o.z): rows[o.z] = {dz = o.z - dist(), k = {}}
+		rows[o.z].k[o.lane] = o.kind
+	wolf.dodge(dt, x, lane, rows.values(), v)
 	foot += dt
 	if y <= 0 and slide_t <= 0 and state != "dead" and foot > .27: foot = 0; Snd.sfx("step%d" % (rng.randi() % 4), rng.randf_range(.9, 1.1), -17)
 
 func _puppets(dt: float) -> void:
 	stage.cam_x = lerpf(stage.cam_x, x * .62, 1.0 - exp(-dt * 7.0))
-	hero.position = Vector3(x, 0, 0); wolf.position = Vector3(wx, 0, .12 + wz)
-	hero.air = y; hero.vy = vy; wolf.air = wy
+	hero.position = Vector3(x, 0, 0); wolf.position = Vector3(wolf.at.x, 0, wolf.at.z)
+	hero.air = y; hero.vy = vy
 	hero.lean = lerpf(hero.lean, clampf((lane * LANE - x) * 1.1, -1, 1), 1.0 - exp(-dt * 14.0))
-	wolf.lean = lerpf(wolf.lean, clampf((x + wside * .98 - wx) * 1.2, -1, 1), 1.0 - exp(-dt * 10.0))
 	hero.slide = move_toward(hero.slide, 1.0 if slide_t > 0 else 0.0, dt * 9.0)
 	var stopped := state == "dead"
 	hero.run = move_toward(hero.run, 0.0 if stopped else 1.0, dt * 3.0); wolf.run = move_toward(wolf.run, 0.0 if stopped else 1.0, dt * 3.0)
 	var blink := inv > 0 and state != "dead" and fmod(inv, .2) > .1
 	hero.scale = Vector3(1 + land_sq * .05, 1 - land_sq * .07, 1)
-	wolf.duck = wduck
 	for p in [hero, wolf]:
 		p.view = (stage.cam.global_position - p.global_position - Vector3(0, .8, 0)).normalized()
 		p.pose(dt)
-		var h: float = y if p == hero else wy
+		var h: float = y if p == hero else wolf.air
 		var b: MeshInstance3D = p.get_meta("blob"); b.position.x = p.position.x; b.position.z = p.position.z + .02
 		b.set_instance_shader_parameter("strength", .48 / (1.0 + h * 1.3))
 	hero.flash(.55 if blink else 0.0)
 
-func _collide() -> void:
+func _collide(dt: float) -> void:
 	var z := dist()
 	while obs.size() and obs[0].z < z - 4: obs.pop_front()
 	for o in obs:
@@ -242,30 +304,43 @@ func _collide() -> void:
 			"hang": hit = slide_t <= 0.02 and y < 1.9
 			"tall": hit = true
 		if hit and inv <= 0: _hurt(o)
-	var reach := 1.0 if Save.d.wolf == 0 else 1.25
+	rest = maxf(0.0, rest - dt)
 	for c in coins:
 		if c.got: continue
 		var dz: float = c.z - z
-		if dz > 30: break
-		c.n.scale.x = .52 * cos(stage.time * 4.2 - c.z * .35)
-		if dz < 5.0 and dz > -1.0:
-			var near: bool = absf(c.x - wx) < 1.0 * reach or absf(c.x - x) < 1.05 * reach
-			if near and dz < 3.2:       # the wolf fetches coins that are close by
-				var f := 1.0 - dz / 3.2
-				c.n.position.x = lerpf(c.x, x, f * f)
-				c.n.position.y = lerpf(c.y, y + .7, f * f)
-			if near and dz < .35 and absf(c.y - y) < 1.5:
-				c.got = true; got_coins += 1; c.n.hide(); Snd.sfx("coin", 1.0 + .03 * (got_coins % 8), -6)
-				FX.scraps(stage, Vector3(c.n.position.x, c.n.position.y + .25, 0), FX.GOLDS, 4, 2.0, .07, .4)
-				if coin_l: coin_l.text = str(Save.d.coins + got_coins); _bump(coin_l, 1.12)
+		if dz > 9: break
+		c.n.scale.x = c.n.scale.y * cos(stage.time * 4.2 - c.z * .35) if not c.heart else c.n.scale.x
+		if dz > 3.0 or dz < -.6: continue
+		# the hero takes what is in the lane; the wolf fetches one from beside it, then has to rest
+		if absf(c.x - x) < .8:
+			if dz < 1.6: c.n.position.x = lerpf(c.x, x, 1.0 - dz / 1.6); c.n.position.y = lerpf(c.y, y + .6, clampf(1.0 - dz / 1.2, 0, 1) * (1.0 if absf(c.y - y) < 1.4 else 0.0))
+			if dz < .3 and absf(c.y - y) < 1.4: _take(c)
+		elif dz < 1.2 and dz > -.4 and rest <= 0 and not c.heart and absf(c.x - wolf.at.x) < .85 and wolf.duck < .3 and absf(c.y - wolf.air) < 1.5:
+			rest = REST[Save.d.wolf]; fetched += 1; _take(c, true)
 	while coins.size() and coins[0].z < z - 3: coins.pop_front()
+
+const REST := [3.2, 1.3, .3]      # seconds the pup, the guardian and the storm wolf rest between coins
+func _take(c: Dictionary, by_wolf := false) -> void:
+	c.got = true
+	if c.heart:
+		c.n.hide(); Snd.sfx("good"); FX.scraps(stage, Vector3(x, 1.1, 0), [UI.CORAL, Color("ffd0c0"), UI.CREAM], 18, 3.5, .1, .8)
+		if hp < max_hp: hp += 1; hearts[hp - 1].texture = UI.tx("heart"); _bump(hearts[hp - 1], 1.6)
+		else: got_coins += 5; coin_l.text = str(Save.d.coins + got_coins); _bump(coin_l, 1.2)
+		return
+	got_coins += 1; Snd.sfx("coin", 1.0 + .03 * (got_coins % 8), -6)
+	var to := Vector3(wolf.at.x, wolf.air + .75, wolf.at.z) if by_wolf else Vector3(x, c.n.position.y + .25, 0)
+	FX.scraps(stage, to, FX.GOLDS, 9 if by_wolf else 4, 2.6 if by_wolf else 2.0, .07, .5 if by_wolf else .4)
+	if by_wolf:
+		var n: Node3D = c.n; var tw := n.create_tween(); tw.tween_property(n, "position", Vector3(to.x, to.y - .3, -to.z - dist() + .05), .09); tw.tween_callback(n.hide)
+	else: c.n.hide()
+	if coin_l: coin_l.text = str(Save.d.coins + got_coins); _bump(coin_l, 1.12)
 
 func _smash(o: Dictionary, by_wolf := false) -> void:
 	o.hit = true; o.n.hide()
 	if o.b: o.b.hide()
-	FX.scraps(stage, Vector3(o.lane * LANE, .7, -(o.z - dist())), FX.PAPER, 22, 5.0, .15, .9)
+	FX.scraps(stage, Vector3(o.lane * LANE, .7, -(o.z - dist())), FX.STORM if o.bolt else FX.PAPER, 22, 5.0, .15, .9)
 	Snd.sfx("smash", 1.0, -2)
-	if by_wolf: wvy = 7.0; wside = signf(o.lane * LANE - x) if o.lane != lane else wside; _say("Good wolf!", 1.0)
+	if by_wolf: wolf.up = 6.0; _say("Good wolf!", 1.0)
 func _hurt(o: Dictionary) -> void:
 	if Main.args.has("bot"): print("BOT hurt by %s lane %d at %.1f, y %.2f slide %.2f" % [o.kind, o.lane, dist(), y, slide_t])
 	hp -= 1; inv = 1.7; stage.cam_shake = 1.0; Snd.sfx("hurt")
@@ -293,8 +368,8 @@ func _become() -> void:
 func _rob() -> void:
 	robbed = true
 	Snd.sfx("thunder"); Snd.sfx("tear", 1, -4); stage.cam_shake = 1.0
-	for w in cfg.words:
-		if w[0] != "": stage.steal(w[0])
+	for e in enc:
+		if e.w[0] != "": stage.steal(e.w[0])
 	stage.wave_to(_level(), 1.6)
 	_say("Rift has stolen the words!", 2.4, true)
 
@@ -320,7 +395,7 @@ func _catch(e: Dictionary) -> void:
 		var q: Vector2i = dirs[rng.randi() % 4]
 		while i > 0 and q == seq[-1]: q = dirs[rng.randi() % 4]
 		seq.append(q)
-	cr = {e = e, kind = kind, seq = seq, i = 0, t = 0.0, max = [5.0, 6.0, 7.0][kind] * (1.4 if Save.d.easy else 1.0), z = 7.5, ui = Control.new(), g = [], done = false}
+	cr = {e = e, kind = kind, seq = seq, i = 0, t = 0.0, max = [5.0, 6.0, 7.0][kind] * Save.by("run", [1.4, 1.0, .8, .62]), z = 7.5, ui = Control.new(), g = [], done = false}
 	hud.add_child(cr.ui); cr.ui.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	var s := 170.0; var tot := s * seq.size() + 14.0 * (seq.size() - 1)
 	for i in seq.size():

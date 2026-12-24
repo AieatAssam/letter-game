@@ -8,6 +8,8 @@ var all := {}
 var common: PackedStringArray
 var common_set := {}
 var themes := {}
+var full_len := 3         # Brave and Heroic: shorter words than this only tap the boss, so they do not count as useful
+var short_hit := 1.0      # what a shorter word is worth
 
 func _ready() -> void:
 	for w in FileAccess.get_file_as_string("res://words/words.txt").split("\n", false): all[w] = true
@@ -28,6 +30,9 @@ func power(w: String, world: String) -> int:
 	if w.length() >= 5 and not common_set.has(w): s += 3.0
 	var p := 1 if s < 8.0 else (2 if s < 14.5 else 4)
 	return p * (2 if themed(w, world) else 1)
+## Power after the chosen challenge: short words are light taps on the harder levels.
+func weak(w: String) -> bool: return w.length() < full_len
+func hit(w: String, world: String) -> float: return power(w, world) * (short_hit if weak(w) else 1.0)
 
 func can_make(w: String, letters: Array) -> bool:
 	var l := letters.duplicate()
@@ -39,7 +44,7 @@ func can_make(w: String, letters: Array) -> bool:
 func easy_words(letters: Array, used: Dictionary) -> Array:
 	var out := []
 	for w in common:
-		if w.length() <= letters.size() and not used.has(w) and can_make(w, letters): out.append(w)
+		if w.length() >= full_len and w.length() <= letters.size() and not used.has(w) and can_make(w, letters): out.append(w)
 	return out
 func hint(letters: Array, used: Dictionary, world: String) -> String:
 	var best := ""; var bp := 0.0
@@ -54,6 +59,22 @@ func drop(kind: int, rng: RandomNumberGenerator) -> Array:
 		0: return [pick.call(COMMON_L), pick.call("aeiou" if rng.randf() < .4 else COMMON_L)]
 		1: return [pick.call(COMMON_L), pick.call(COMMON_L), pick.call(MID_L)]
 	return [pick.call(COMMON_L), pick.call(COMMON_L), pick.call(MID_L), pick.call(RARE_L)]
+
+## A short meaning, or nothing if neither dictionary has one. The file is only read while a page needs it.
+func meanings(ws: Array) -> Dictionary:
+	var out := {}; var t := FileAccess.get_file_as_bytes("res://words/meanings.txt").get_string_from_utf8()
+	for w in ws:
+		var i := t.find("\n" + w + "\t")
+		if i >= 0: i += w.length() + 2; out[w] = t.substr(i, t.find("\n", i) - i)
+	return out
+## A hero's name may be anything but a slur or a rude word. The list is stored as hashes, so it cannot be read.
+func name_ok(n: String) -> bool:
+	n = n.to_lower(); var l := {}
+	for h in FileAccess.get_file_as_string("res://words/names.txt").split("\n", false): l[h] = true
+	if l.has(("rift:" + n).sha256_text().left(12)): return false
+	for i in n.length():
+		for k in range(4, n.length() - i + 1): if l.has("*" + ("rift:" + n.substr(i, k)).sha256_text().left(12)): return false
+	return true
 
 ## Refill a rack to n letters from the bag. Always leaves enough everyday words that a young reader can win.
 func refill(keep: Array, bag: Array, n: int, used: Dictionary, rng: RandomNumberGenerator) -> Array:
@@ -76,7 +97,7 @@ func refill(keep: Array, bag: Array, n: int, used: Dictionary, rng: RandomNumber
 		var r := keep.duplicate()
 		if k > 20: r = r.slice(0, maxi(0, r.size() - (k - 18) / 4))
 		var w := common[rng.randi() % common.size()]
-		if used.has(w): continue
+		if used.has(w) or w.length() < full_len: continue
 		for c in w: if not r.has(c) and r.size() < n: r.append(c)
 		while r.size() < n: r.append(COMMON_L[rng.randi() % COMMON_L.length()])
 		if easy_words(r, used).size() >= 3: return r
