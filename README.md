@@ -67,6 +67,7 @@ Every push to `main` builds and publishes a release. Versions are `vYYYY.M.D.N`,
 
 ## Credits
 
+- **Game concept and gameplay design** by E.A.
 - **Pictures:** made with OpenAI image generation, then cut out and rigged by the scripts in `tools/`.
 - **Music and narration:** made with [ElevenLabs](https://elevenlabs.io), with music by Eleven Music.
 - **Word meanings:** simple ones written for the game, the rest from [WordNet 3.1](https://wordnet.princeton.edu/), Princeton University ([licence](game/words/WORDNET-LICENSE.txt)).

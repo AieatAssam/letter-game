@@ -261,8 +261,8 @@ func _book() -> void:
 func _settings() -> void:
 	_paper(); _backbtn(func(): _leave()); _text("Settings", Rect2(a.position.x + 130, a.position.y + 6, a.size.x - 260, 100), 62, UI.INK, UI.TITLE)
 	var w := minf(vs.x - 40, 900); var rows := [["Music", "music"], ["Sounds", "sfx"], ["Story voice", "voice"]]; var y := a.position.y + 150; var x := (vs.x - w) * .5
-	var rh := minf(140.0, (a.end.y - y - 250) / 6.0)
-	_put(UI.panel(Vector2(w, rh * 6 + 230)), x, y - 10); x += 58; w -= 116; y += 50
+	var rh := minf(140.0, (a.end.y - y - 250) / 7.0)
+	_put(UI.panel(Vector2(w, rh * 7 + 230)), x, y - 10); x += 58; w -= 116; y += 50
 	for r in rows:
 		var on: bool = Save.d[r[1]] > .01
 		var l := _text(r[0], Rect2(x + 10, y, w - 300, rh * .9), 50, UI.INK, UI.bold()); l.horizontal_alignment = HORIZONTAL_ALIGNMENT_LEFT
@@ -273,11 +273,49 @@ func _settings() -> void:
 	var hl := _text("How to play", Rect2(x + 10, y, w - 300, rh * .9), 50, UI.INK, UI.bold()); hl.horizontal_alignment = HORIZONTAL_ALIGNMENT_LEFT
 	_put(UI.button("Read", "teal", Vector2(230, rh - 24), func(): main.go("help", {from = "settings"}), 44), x + w - 240, y); y += rh
 	var nm := _text("Hero: " + (Save.d.name.capitalize() if Save.d.name != "" else "not named yet"), Rect2(x + 10, y, w - 300, rh * .9), 50, UI.INK, UI.bold()); nm.horizontal_alignment = HORIZONTAL_ALIGNMENT_LEFT
-	_put(UI.button("Change", "teal", Vector2(230, rh - 24), func(): main.go("name", {from = "settings"}), 44), x + w - 240, y); y += rh + 6
+	_put(UI.button("Change", "teal", Vector2(230, rh - 24), func(): main.go("name", {from = "settings"}), 44), x + w - 240, y); y += rh
+	var cr := _text("Credits", Rect2(x + 10, y, w - 300, rh * .9), 50, UI.INK, UI.bold()); cr.horizontal_alignment = HORIZONTAL_ALIGNMENT_LEFT
+	_put(UI.button("Read", "teal", Vector2(230, rh - 24), func(): main.go("credits"), 44), x + w - 240, y); y += rh + 6
 	var sure: bool = get_meta("sure", false)
 	_put(UI.button("Tap again to erase everything" if sure else "Start the story again", "coral" if sure else "brown", Vector2(w, 120), func():
 		if not sure: set_meta("sure", true); rebuild()
 		else: Save.reset(); main.go("title"), 44), x, y)
+
+const CREDITS := [
+	["Pictures", "Made with OpenAI image generation"],
+	["Music and voices", "Made with ElevenLabs and Eleven Music"],
+	["Word meanings", "WordNet 3.1, Princeton University"],
+	["Lettering", "Libre Franklin, Marcellus and Newsreader"],
+	["Made with", "Godot Engine"]]
+func _credits() -> void:
+	_paper(); var w := minf(vs.x - 40, 1000.0); var h := minf(a.size.y, 1240.0); var p := UI.panel(Vector2(w, h)); _put(p, (vs.x - w) * .5, (vs.y - h) * .5)
+	_text("Credits" if step == 0 else "Licences", Rect2(80, 52, w - 160, 80), 60, UI.INK, UI.TITLE, 0, p)
+	if step == 0:
+		_text("Game concept and gameplay design by E.A.", Rect2(70, 140, w - 140, 80), 46, UI.CORAL, UI.bold(), 0, p)
+		var y := 240.0; var rh := (h - 240 - 196) / CREDITS.size()
+		for c in CREDITS:
+			_text(c[0], Rect2(70, y, w - 140, rh * .45), 40, UI.INK, UI.bold(), 0, p)
+			_text(c[1], Rect2(70, y + rh * .42, w - 140, rh * .42), 34, UI.INK, null, 0, p); y += rh
+	else:
+		var sc := ScrollContainer.new(); sc.size = Vector2(w - 140, h - 136 - 196); sc.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED; _put(sc, 70, 136, p)
+		var box := VBoxContainer.new(); box.size_flags_horizontal = SIZE_EXPAND_FILL; box.mouse_filter = MOUSE_FILTER_PASS; box.add_theme_constant_override("separation", 18); sc.add_child(box)
+		for t in _licences():
+			var l := UI.label(t, 26, UI.INK, UI.body()); l.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART; l.horizontal_alignment = HORIZONTAL_ALIGNMENT_LEFT; l.mouse_filter = MOUSE_FILTER_PASS; box.add_child(l)
+	var bw := (w - 150) * .5
+	_put(UI.button("Licences" if step == 0 else "Credits", "teal", Vector2(bw, 124), func(): step = 1 - step; rebuild(), 46), 65, h - 176, p)
+	_put(UI.button("Done", "gold", Vector2(bw, 124), func(): main.go("settings"), 50), 85 + bw, h - 176, p)
+## The notices that the word list, the fonts, the engine and the parts inside it ask to have shown.
+static func _licences() -> Array:
+	var out := []
+	for f in ["words/WORDNET-LICENSE", "fonts/LibreFranklin-OFL", "fonts/Marcellus-OFL", "fonts/Newsreader-OFL"]: out.append(FileAccess.get_file_as_string("res://%s.txt" % f).strip_edges())
+	out.append("Godot Engine\n\n" + Engine.get_license_text().strip_edges())
+	for c in Engine.get_copyright_info():
+		var s: String = c.name
+		for k in c.parts: s += "\n© " + "\n© ".join(k.copyright) + "\nLicence: " + k.license
+		out.append(s)
+	var all := Engine.get_license_info()
+	for k in all: out.append(k + "\n\n" + all[k].strip_edges())
+	return out
 
 # ------------------------------------------------------------------ overlays during play
 func _pause() -> void:
