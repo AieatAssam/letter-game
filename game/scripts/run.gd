@@ -8,7 +8,7 @@ const LANE := 1.45
 const G := 24.0
 const JUMP := 8.2
 var world := "paper"; var cfg := {}
-var said: Control
+var said: Control; var word_c: Control      # the message and the won word on screen
 var stage: Stage; var hero: Hero; var wolf: Wolf
 var hud: CanvasLayer; var box: Control
 var swipe := Swipe.new()
@@ -455,21 +455,10 @@ func _caught() -> void:
 	tw.tween_property(n, "scale", n.scale * .08, .62).set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_IN)
 	tw.tween_property(cr.ui, "modulate:a", 0.0, .3).set_delay(.25)
 	tw.chain().tween_callback(func(): FX.scraps(stage, Vector3(x, 1.35, .1), FX.PAPER, 34, 5.0, .12, 1.0))
-	# letters fly to the satchel
-	var ls: Array = Words.drop(cr.kind, rng); bag.append_array(ls)
-	var from := _creature_pos(e) + Vector2(0, 160)
-	for i in ls.size():
-		var t := _tile(ls[i], 120); hud.add_child(t); t.position = from + Vector2((i - ls.size() * .5) * 128, 0); UI.pop(t, .2, .3, .1 + i * .08)
-		var to := bag_i.global_position + Vector2(0, -10)
-		var q := create_tween(); q.tween_interval(.75 + i * .1)
-		q.tween_property(t, "position", to, .5).set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_IN)
-		q.parallel().tween_property(t, "scale", Vector2(.35, .35), .5)
-		var k := i
-		q.tween_callback(func(): Snd.sfx("tile%d" % mini(k + 2, 8), 1, -4); _bump(bag_i); t.queue_free(); bag_l.text = str(bag.size() - ls.size() + k + 1))
 	won.append(e.w[1])
 	Save.d.words[e.w[1]] = true
 	stage.restore(e.w[0]); stage.wave_to(_level(), 2.0)
-	_word_back(e.w[1])
+	_word_back(e.w[1], Words.drop(cr.kind, e.w[1], rng))
 	_after(e, true)
 func _after(e: Dictionary, ok: bool) -> void:
 	await get_tree().create_timer(.75, false).timeout
@@ -552,16 +541,29 @@ func _say(t: String, secs: float, dark := false) -> void:
 	var l := UI.label(t, 58, UI.CREAM if dark else UI.INK, UI.bold()); l.size = Vector2(w, 166); p.add_child(l); UI.fit(l, w - 130)
 	if is_instance_valid(said): said.queue_free()
 	said = p
-	p.position = Vector2((vs.x - w) * .5, UI.safe(get_viewport()).position.y + 130); hud.add_child(p); UI.pop(p)
+	p.position = Vector2((vs.x - w) * .5, UI.safe(get_viewport()).position.y + (350 if is_instance_valid(word_c) else 130)); hud.add_child(p); UI.pop(p)
 	var tw := p.create_tween(); tw.tween_interval(secs); tw.tween_property(p, "modulate:a", 0.0, .3); tw.tween_callback(p.queue_free)
-func _word_back(w: String) -> void:
+## The stolen word comes back, and the letters its creature drops lift out of it and fly to the satchel.
+func _word_back(w: String, kept: Array) -> void:
 	if is_instance_valid(said): said.create_tween().tween_property(said, "modulate:a", 0.0, .2)
 	var vs := get_viewport().get_visible_rect().size
-	var c := Control.new(); hud.add_child(c); c.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	var s := minf(118.0, (vs.x - 80) / w.length())
-	c.size = Vector2(s * w.length(), s); c.position = Vector2((vs.x - c.size.x) * .5, UI.safe(get_viewport()).position.y + 140)
+	var c := Control.new(); hud.add_child(c); word_c = c; c.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	var s := minf(118.0, (vs.x - 80) / (w.length() + .8))
+	c.size = Vector2(s * w.length(), s); c.position = Vector2((vs.x - c.size.x) * .5, UI.safe(get_viewport()).position.y + 216)
+	var l := UI.label("You won back", 58, UI.CREAM, UI.bold(), 18, UI.INK); l.size = Vector2(vs.x, 80); l.position = Vector2(-c.position.x, -84); c.add_child(l); UI.pop(l, .1, .4, .45)
 	for i in w.length():
 		var t := _tile(w[i], s); t.position.x = i * s; c.add_child(t); UI.pop(t, .1, .4, .55 + i * .05)
+	var e := UI.label("!", int(s * .8), UI.CREAM, UI.bold(), 18, UI.INK); e.size = Vector2(s * .4, s * .93); e.position.x = c.size.x; c.add_child(e); UI.pop(e, .1, .4, .55 + w.length() * .05)
+	var had := bag.size()
+	for i in kept: bag.append(w[i].to_lower())
+	for k in kept.size():
+		var from: Vector2 = c.position + Vector2(kept[k] * s, 0); var q := create_tween(); q.tween_interval(1.35 + k * .12)
+		q.tween_callback(func():
+			var t := _tile(w[kept[k]], s); hud.add_child(t); t.position = from; t.pivot_offset = t.size * .5
+			var f := t.create_tween(); f.tween_property(t, "scale", Vector2.ONE * 1.25, .14); f.parallel().tween_property(t, "position", from + Vector2(0, s * .8), .2).set_ease(Tween.EASE_OUT)
+			f.tween_property(t, "position", bag_i.global_position + Vector2(55, 45) - t.size * .5, .5).set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_IN)
+			f.parallel().tween_property(t, "scale", Vector2(.35, .35), .5)
+			f.tween_callback(func(): Snd.sfx("tile%d" % mini(k + 2, 8), 1, -4); _bump(bag_i); t.queue_free(); bag_l.text = str(had + k + 1)))
 	var tw := c.create_tween(); tw.tween_interval(2.6); tw.tween_property(c, "position:y", c.position.y - 60, .35); tw.parallel().tween_property(c, "modulate:a", 0.0, .35); tw.tween_callback(c.queue_free)
 	get_tree().create_timer(.6, false).timeout.connect(func(): Snd.sfx("good"))
 func _wave() -> void:

@@ -433,7 +433,7 @@ func _help() -> void:
 	if over: _fade(.7)
 	else: _paper()
 	var pages := [
-		["Running", [["arrow", 0.0, "Swipe up to jump low things and rips in the path."], ["arrow", PI, "Swipe down to slide under things that hang."], ["arrow", PI * .5, "Swipe sideways to step round tall things."], ["i_paw", 0.0, "Creatures carry stolen words. Swipe the arrows they show to win a word and its letters."]]],
+		["Running", [["arrow", 0.0, "Swipe up to jump low things and rips in the path."], ["arrow", PI, "Swipe down to slide under things that hang."], ["arrow", PI * .5, "Swipe sideways to step round tall things."], ["i_paw", 0.0, "Creatures carry stolen words. Swipe the arrows they show to win the word back, and some of its letters."]]],
 		["Boss fights", [["i_up", 0.0, "Tap letters to spell a word, then swipe up to throw it. Longer and rarer words hit harder."], ["i_shuffle", 0.0, "Mixes your letters up, so you can see new words."], ["i_howl", 0.0, HOWL[0] + " " + HOWL[1] + " " + howls()], ["heart", 0.0, "When the purple line is full, the boss strikes. Jump, crouch or step aside. A hit pushes the purple back." + (" Three-letter words only tap, but push it back a lot." if Save.lv("spell") >= 2 else "")]]]]
 	var w := minf(vs.x - 40, 1000.0); var h := minf(a.size.y, 1240.0); var p := UI.panel(Vector2(w, h)); _put(p, (vs.x - w) * .5, (vs.y - h) * .5)
 	var pg: Array = pages[step]; _text(pg[0], Rect2(80, 40, w - 160, 80), 60, UI.INK, UI.TITLE, 0, p)
