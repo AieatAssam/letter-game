@@ -15,10 +15,10 @@ dest_files=["res://.godot/imported/fleg_r.png-5fc5fd4c21e552d16f38d23499599d54.c
 
 [params]
 
-compress/mode=0
+compress/mode=1
 compress/high_quality=false
 compress/high_quality_mode=0
-compress/lossy_quality=0.7
+compress/lossy_quality=0.95
 compress/uastc_level=0
 compress/rdo_quality_loss=0.0
 compress/hdr_compression=1

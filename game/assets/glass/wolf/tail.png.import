@@ -15,10 +15,10 @@ dest_files=["res://.godot/imported/tail.png-82fc11180f0508f63bb7ad696052c8f2.cte
 
 [params]
 
-compress/mode=0
+compress/mode=1
 compress/high_quality=false
 compress/high_quality_mode=0
-compress/lossy_quality=0.7
+compress/lossy_quality=0.95
 compress/uastc_level=0
 compress/rdo_quality_loss=0.0
 compress/hdr_compression=1
