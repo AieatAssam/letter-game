@@ -12,6 +12,7 @@ func _process(dt: float) -> void:
 			RenderingServer.force_draw(false)      # draws even when the window is covered
 			get_viewport().get_texture().get_image().save_png("%s_%03d.png" % [a.shot, me])
 			if me + 1 >= count: get_tree().quit()
+	if a.has("praise") and Main.me.scene is BossScene: Main.me.scene.power_l.text = a.praise      # --praise=words : show this under the word
 	if a.has("bot"): _play()
 	if a.has("verify"):      # for CI: one world and its boss, start to finish
 		if last.begins_with("words") and Main.me.world != "rift": print("FINISH in %.0f s, coins %d, wolf bumps %d, hurt %d" % [t, Save.d.coins, bumps, hurts]); get_tree().quit()
