@@ -20,11 +20,12 @@ func make(text: String, style: String, sz: Vector2, fs: int, ic := "") -> void:
 	if ic != "":
 		pic = UI.icon(ic, sz.y * .56); ix = sz.y * .62; face.add_child(pic)
 	lab = UI.label(text, fs, UI.INK if dark else UI.CREAM, UI.bold())
-	face.add_child(lab); lab.size = Vector2(sz.x - ix - sz.y * .5, sz.y * .86); lab.position = Vector2(sz.y * .25 + ix, 0)
-	UI.fit(lab, lab.size.x)
+	face.add_child(lab); lab.size.x = sz.x - ix - sz.y * .5; lab.position = Vector2(sz.y * .25 + ix, 0)
+	var cy := (sz.y - 11 * k) * .5      # the middle of the paper face, above its shadow
+	UI.fit(lab, sz.x - ix - sz.y * .5); UI.mid(lab, cy)
 	if pic:
 		var tw := UI.bold().get_string_size(text, HORIZONTAL_ALIGNMENT_LEFT, -1, lab.get_theme_font_size("font_size")).x
-		pic.position = Vector2(lab.position.x + (lab.size.x - tw) * .5 - ix * 1.02, sz.y * .16)
+		pic.position = Vector2(lab.position.x + (lab.size.x - tw) * .5 - ix * 1.02, cy - sz.y * .28)
 func make_round(ic: String, s: float, tex := "round") -> void:
 	size = Vector2(s, s); custom_minimum_size = size; face.size = size; face.pivot_offset = size * .5
 	face.add_child(UI.icon(tex, s))

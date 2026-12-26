@@ -23,8 +23,7 @@ func _text(t: String, r: Rect2, fs: int, col := UI.INK, f: Font = null, out := 0
 	return l
 func _backbtn(cb: Callable) -> void: _put(UI.round_btn("i_back", 118, cb), a.position.x, a.position.y)
 func _coins() -> void:
-	_put(UI.icon("coin", 88), a.end.x - 230, a.position.y + 12)
-	var l := _text(str(Save.d.coins), Rect2(a.end.x - 134, a.position.y + 8, 134, 92), 62, UI.CREAM, UI.bold(), 18); l.horizontal_alignment = HORIZONTAL_ALIGNMENT_LEFT
+	UI.coins(self, a.end.x - 6, a.position.y + 56, Save.d.coins)
 
 # ------------------------------------------------------------------ title
 func _title() -> void:
@@ -123,7 +122,7 @@ func _next_story() -> void:
 # ------------------------------------------------------------------ the map: five pages of the storybook
 func _map() -> void:
 	_paper(); _backbtn(func(): main.go("title")); _coins()
-	_text("The Storybook of Life", Rect2(a.position.x + 130, a.position.y + 6, a.size.x - 380, 100), 58, UI.INK, UI.TITLE)
+	_text("The Storybook of Life", Rect2(a.position.x + 130, a.position.y + 6, a.size.x - 440, 100), 58, UI.INK, UI.TITLE)
 	var cw := minf(a.size.x, 820.0); _put(UI.button("Challenge: " + chosen(), "teal", Vector2(cw, 100), func(): main.go("challenge", {from = "map"}), 40), (vs.x - cw) * .5, a.position.y + 128)
 	var top := a.position.y + 246; var H := a.end.y - top; var n := 5; var g := 18.0
 	for i in n:

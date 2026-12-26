@@ -325,7 +325,7 @@ func _take(c: Dictionary, by_wolf := false) -> void:
 	if c.heart:
 		c.n.hide(); Snd.sfx("good"); FX.scraps(stage, Vector3(x, 1.1, 0), [UI.CORAL, Color("ffd0c0"), UI.CREAM], 18, 3.5, .1, .8)
 		if hp < max_hp: hp += 1; hearts[hp - 1].texture = UI.tx("heart"); _bump(hearts[hp - 1], 1.6)
-		else: got_coins += 5; coin_l.text = str(Save.d.coins + got_coins); _bump(coin_l, 1.2)
+		else: got_coins += 5; UI.coin_set(coin_l, Save.d.coins + got_coins); _bump(coin_l, 1.2)
 		return
 	got_coins += 1; Snd.sfx("coin", 1.0 + .03 * (got_coins % 8), -6)
 	var to := Vector3(wolf.at.x, wolf.air + .75, wolf.at.z) if by_wolf else Vector3(x, c.n.position.y + .25, 0)
@@ -333,7 +333,7 @@ func _take(c: Dictionary, by_wolf := false) -> void:
 	if by_wolf:
 		var n: Node3D = c.n; var tw := n.create_tween(); tw.tween_property(n, "position", Vector3(to.x, to.y - .3, -to.z - dist() + .05), .09); tw.tween_callback(n.hide)
 	else: c.n.hide()
-	if coin_l: coin_l.text = str(Save.d.coins + got_coins); _bump(coin_l, 1.12)
+	if coin_l: UI.coin_set(coin_l, Save.d.coins + got_coins); _bump(coin_l, 1.12)
 
 func _smash(o: Dictionary, by_wolf := false) -> void:
 	o.hit = true; o.n.hide()
@@ -446,7 +446,7 @@ func _caught() -> void:
 	var e: Dictionary = cr.e; Snd.sfx("caught")
 	if not Save.d.howto: Save.d.howto = true
 	caught.append(e.c); Save.creature(world, e.c); got_xp += [10, 20, 35][cr.kind]
-	var gold: int = [5, 10, 20][cr.kind]; got_coins += gold; coin_l.text = str(Save.d.coins + got_coins); _bump(coin_l, 1.12)
+	var gold: int = [5, 10, 20][cr.kind]; got_coins += gold; UI.coin_set(coin_l, Save.d.coins + got_coins); _bump(coin_l, 1.12)
 	_wave()
 	var tw := create_tween().set_parallel()
 	var n: Node3D = e.n
@@ -503,7 +503,7 @@ func _tut_done() -> void:
 # ------------------------------------------------------------------ head-up display
 func _tile(ch: String, s: float) -> Control:
 	var c := Control.new(); c.size = Vector2(s, s); c.mouse_filter = Control.MOUSE_FILTER_IGNORE; c.add_child(UI.icon("tile_gold", s))
-	var l := UI.label(ch.to_upper(), int(s * .58), UI.INK, UI.bold()); l.size = Vector2(s, s * .93); c.add_child(l); return c
+	var l := UI.label(ch.to_upper(), int(s * .58), UI.INK, UI.bold()); l.size.x = s; UI.mid(l, s * .485); c.add_child(l); return c
 func _hud() -> void:
 	hud = CanvasLayer.new(); hud.layer = 5; add_child(hud); box = Control.new(); hud.add_child(box); layout()
 	get_viewport().size_changed.connect(func(): stage.resize(); layout())
@@ -514,12 +514,10 @@ func layout() -> void:
 	for i in max_hp:
 		var h := UI.icon("heart" if i < hp else "heart_off", 92); h.position = r.position + Vector2(i * 82, 0); box.add_child(h); hearts.append(h)
 	var pb := UI.round_btn("i_pause", 112, func(): paused.emit()); pb.position = Vector2(r.end.x - 112, r.position.y - 8); box.add_child(pb)
-	var cn := UI.icon("coin", 84); cn.position = Vector2(r.end.x - 348, r.position.y + 4); box.add_child(cn)
-	coin_l = UI.label(str(Save.d.coins + got_coins), 60, UI.CREAM, UI.bold(), 18, UI.INK); coin_l.horizontal_alignment = HORIZONTAL_ALIGNMENT_LEFT
-	coin_l.position = Vector2(r.end.x - 244, r.position.y - 4); coin_l.size = Vector2(140, 96); box.add_child(coin_l)
+	coin_l = UI.coins(box, r.end.x - 112 - 34, r.position.y + 48, Save.d.coins + got_coins)
 	bag_i = Control.new(); bag_i.size = Vector2(110, 110); bag_i.position = Vector2(r.position.x, r.end.y - 116); bag_i.pivot_offset = Vector2(55, 55)
 	bag_i.add_child(UI.pic(Data.tex("paper", "hero/satchel"), Vector2(110, 110))); box.add_child(bag_i)
-	bag_l = UI.label(str(bag.size()), 56, UI.CREAM, UI.bold(), 18, UI.INK); bag_l.horizontal_alignment = HORIZONTAL_ALIGNMENT_LEFT; bag_l.position = Vector2(r.position.x + 118, r.end.y - 104); bag_l.size = Vector2(120, 90); box.add_child(bag_l)
+	bag_l = UI.label(str(bag.size()), 56, UI.CREAM, UI.bold(), 18, UI.INK); bag_l.horizontal_alignment = HORIZONTAL_ALIGNMENT_LEFT; bag_l.position = Vector2(r.position.x + 118, r.end.y - 104); bag_l.size.x = 120; UI.mid(bag_l, r.end.y - 58); box.add_child(bag_l)
 	bar = Control.new(); bar.mouse_filter = Control.MOUSE_FILTER_IGNORE; bar.position = Vector2(r.position.x + 260, r.end.y - 62); bar.size = Vector2(r.size.x - 290, 20); box.add_child(bar)
 	bar.draw.connect(_draw_bar)
 func _draw_bar() -> void:

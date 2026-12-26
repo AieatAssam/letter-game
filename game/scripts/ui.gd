@@ -73,6 +73,20 @@ static func ribbon(text: String, w: float, fs := 0) -> Control:
 	var l := label(text, fs if fs > 0 else int(h * .40), CREAM, bold())
 	l.position = Vector2(w * .12, h * .1); l.size = Vector2(w * .76, h * .68); c.add_child(l); fit(l, w * .74)
 	return c
+## Put one line of text so that the eye sees it centred on cy. A Label centres the whole line box, which
+## leaves these letters about a tenth of their size too high.
+static func mid(l: Label, cy: float) -> void:
+	var f := l.get_theme_font("font"); var s := l.get_theme_font_size("font_size")
+	var up := .335 if l.text == l.text.to_upper() else .29      # half a capital, or a little less when tails hang below
+	l.vertical_alignment = VERTICAL_ALIGNMENT_TOP; l.size.y = f.get_height(s); l.position.y = roundf(cy + up * s - f.get_ascent(s))
+## A coin and a number that grows to the left, so it never reaches what stands to its right.
+static func coins(par: Control, right: float, cy: float, n: int) -> Label:
+	var l := label("", 60, CREAM, bold(), 18, INK); l.set_meta("at", Vector2(right, cy)); l.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
+	var c := icon("coin", 84); c.position.y = cy - 42; l.set_meta("coin", c); par.add_child(c); par.add_child(l); coin_set(l, n); return l
+static func coin_set(l: Label, n: int) -> void:
+	l.text = str(n); var at: Vector2 = l.get_meta("at"); var c: Control = l.get_meta("coin")
+	var w := bold().get_string_size("0".repeat(l.text.length()), HORIZONTAL_ALIGNMENT_LEFT, -1, 60).x + 6
+	l.size.x = w; l.position.x = at.x - w; mid(l, at.y); c.position.x = at.x - w - 96
 ## Shrink a label until its text fits.
 static func fit(l: Label, w: float) -> void:
 	var f := l.get_theme_font("font"); var s := l.get_theme_font_size("font_size")
