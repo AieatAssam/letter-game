@@ -258,11 +258,13 @@ func _book() -> void:
 		for k in 4:
 			var key := "%s_%d" % [w, k]; var got: bool = Save.d.book.has(key); var cw := a.size.x / cols; var j := i * 4 + k; var px := a.position.x + (j % cols) * cw + (cw * .5 if not port and j >= 14 else 0.0); var py := top + (j / cols) * rh
 			var ph := rh - 82.0; var pn := UI.panel(Vector2(cw - 10, ph) / .6, "panel"); pn.scale = Vector2(.6, .6); pn.mouse_filter = MOUSE_FILTER_IGNORE; _put(pn, px + 5, py)
-			var pic := UI.pic(Data.tex(w, "cr_%d" % k), Vector2(cw - 72, ph - 72)); _put(pic, px + 36, py + 34)
+			var many: bool = got and int(Save.d.book[key]) > 1      # the count gets its own corner, beside or above the picture
+			var room := Vector2.ZERO if not many else (Vector2(54, 0) if cw > ph else Vector2(0, 36))
+			var pic := UI.pic(Data.tex(w, "cr_%d" % k), Vector2(cw - 72 - room.x, ph - 72 - room.y)); _put(pic, px + 36, py + 34 + room.y)
 			if not got: pic.modulate = Color(.30, .20, .24, .22)
 			# the name stands under its card, where long ones have room for two lines
 			var nl := _text(c.creatures[k] if got else "?", Rect2(px + 4, py + ph - 2, cw - 8, 68), fs, UI.INK, UI.bold(), 0, self, true); nl.vertical_alignment = VERTICAL_ALIGNMENT_TOP; nl.add_theme_constant_override("line_spacing", -7)
-			if got and int(Save.d.book[key]) > 1: _text("×%d" % Save.d.book[key], Rect2(px + cw - 130, py + 36, 84, 44), 32, UI.CORAL, UI.bold(), 14).horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
+			if many: _text("×%d" % Save.d.book[key], Rect2(px + cw - 130, py + 36, 84, 44), 32, UI.CORAL, UI.bold(), 14).horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
 
 # ------------------------------------------------------------------ settings
 func _settings() -> void:
