@@ -20,7 +20,7 @@ func setup(c: String, size_: float) -> void:
 	ch = c; s = size_; size = Vector2(s, s); mouse_filter = MOUSE_FILTER_IGNORE
 	add_child(node); node.size = size; node.pivot_offset = size * .5; node.mouse_filter = MOUSE_FILTER_IGNORE
 	face = UI.pic(UI.tx("tile"), size); node.add_child(face)
-	lab = UI.label(c.to_upper(), int(s * .60), UI.INK, UI.bold()); lab.size = Vector2(s, s * .93); node.add_child(lab)
+	lab = UI.label(c.to_upper(), int(s * .60), UI.INK, UI.bold()); lab.size.x = s; UI.mid(lab, s * .485); node.add_child(lab)
 	var v: int = Words.VAL.get(c, 1)
 	pips = UI.label("" if v < 3 else ("•" if v < 5 else ("••" if v < 8 else "•••")), int(s * .24), UI.CORAL, UI.bold()); pips.size = Vector2(s * .9, s * .30); pips.position = Vector2(s * .05, s * .64); node.add_child(pips)
 	over = Control.new(); over.size = size; over.mouse_filter = MOUSE_FILTER_IGNORE; node.add_child(over); over.draw.connect(_draw_over)
