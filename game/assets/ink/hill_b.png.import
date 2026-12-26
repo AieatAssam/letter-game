@@ -15,10 +15,10 @@ dest_files=["res://.godot/imported/hill_b.png-ed9c07f7a65c65c90ea4d844c28d49c0.c
 
 [params]
 
-compress/mode=0
+compress/mode=1
 compress/high_quality=false
 compress/high_quality_mode=0
-compress/lossy_quality=0.7
+compress/lossy_quality=0.95
 compress/uastc_level=0
 compress/rdo_quality_loss=0.0
 compress/hdr_compression=1
