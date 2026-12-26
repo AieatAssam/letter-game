@@ -15,11 +15,12 @@ func _fade(k := .55, col := Color("2a1524")) -> void:
 func _paper() -> void:
 	var t := TextureRect.new(); t.texture = Data.tex("paper", "path"); t.stretch_mode = TextureRect.STRETCH_TILE; t.size = vs; t.mouse_filter = MOUSE_FILTER_IGNORE; t.modulate = Color("fff3dd"); add_child(t)
 func _put(n: Control, x: float, y: float, par: Control = self) -> Control: n.position = Vector2(x, y); par.add_child(n); return n
-func _text(t: String, r: Rect2, fs: int, col := UI.INK, f: Font = null, out := 0, par: Control = self, wrap := false) -> Label:
+func _text(t: String, r: Rect2, fs: int, col := UI.INK, f: Font = null, out := 0, par: Control = self, wrap := false, cy := 0.0) -> Label:
 	var l := UI.label(t, fs, col, f if f else UI.body(), out, UI.CREAM if col != UI.CREAM else UI.INK)
 	if wrap: l.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	l.position = r.position; l.size = r.size; par.add_child(l)
 	if not wrap: UI.fit(l, r.size.x)
+	if cy > 0: UI.mid(l, cy)
 	return l
 func _backbtn(cb: Callable) -> void: _put(UI.round_btn("i_back", 118, cb), a.position.x, a.position.y)
 func _coins() -> void:
@@ -59,19 +60,19 @@ func _title() -> void:
 func _name() -> void:
 	var w := minf(vs.x - 40, 1040.0 if port else 860.0); var h := a.size.y * (.63 if port else 1.0)
 	var p := UI.panel(Vector2(w, h)); _put(p, (vs.x - w) * .5 if port else a.end.x - w, a.end.y - h if port else a.position.y)
-	var head := _text("Who is the hero of this story?", Rect2(50, 36, w - 100, 74), 54, UI.INK, UI.bold(), 0, p); head.name = "head"
+	var head := _text("Who is the hero of this story?", Rect2(50, 48, w - 100, 74), 54, UI.INK, UI.bold(), 0, p); head.name = "head"
 	var hs := 170.0 if port else 150.0
 	for i in 2:
 		var b := UI.round_btn("round", hs, func(): Save.d.girl = i == 1; main.back.dress(); rebuild(), "round_gold" if int(Save.d.girl) == i else "round")
 		b.pic.texture = Data.tex("paper", "hero/head_girl" if i else "hero/head"); b.pic.size = Vector2(hs, hs) * .8; b.pic.position = Vector2(hs, hs) * .1 - Vector2(0, 4)
-		_put(b, w * .5 - hs - 14 + i * (hs + 28), 118, p)
-	var y := 118 + hs + 14; var n := 10; var ss := minf(92.0, (w - 120) / n)
+		_put(b, w * .5 - hs - 14 + i * (hs + 28), 126, p)
+	var y := 126 + hs + 10; var n := 10; var ss := minf(92.0, (w - 120) / n)
 	for i in n:
 		var on := i < typed.length()
 		if on: _put(_tile(typed[i], ss), (w - ss * maxi(typed.length(), 1)) * .5 + i * ss, y, p)
 	if typed == "": _text("Tap the letters of your name", Rect2(50, y, w - 100, ss), 44, Color(UI.INK, .6), null, 0, p)
 	y += ss + 16
-	var cols := 6 if port else 7; var ks := minf((w - 110) / cols - 8, (h - y - 175) / ceilf(27.0 / cols) - 8); var x0 := (w - cols * (ks + 8) + 8) * .5
+	var cols := (9 if vs.y < vs.x * 1.6 else 6) if port else 7; var ks := minf((w - 110) / cols - 8, (h - y - 175) / ceilf(27.0 / cols) - 8); var x0 := (w - cols * (ks + 8) + 8) * .5
 	for i in 26:
 		var ch := char(97 + i); var r := i / cols; var c := i % cols; var off := (ks + 8) * .5 * (1 if r == 3 else 0) * 0
 		var t := KeyTile.new(); t.setup(ch, ks, func(): if typed.length() < 10: typed += ch; Snd.sfx("tile%d" % mini(typed.length(), 8)); rebuild())
@@ -82,7 +83,7 @@ func _name() -> void:
 		Save.d.name = typed; Save.put(); main.go("story" if not Save.d.intro else data.get("from", "map")), 54); ok.disabled = typed.length() < 2; _put(ok, (w - 430) * .5, h - 165, p)
 func _tile(ch: String, s: float, tex := "tile_gold") -> Control:
 	var c := Control.new(); c.size = Vector2(s, s); c.mouse_filter = MOUSE_FILTER_IGNORE; c.add_child(UI.icon(tex, s))
-	var l := UI.label(ch.to_upper(), int(s * .58), UI.INK, UI.bold()); l.size = Vector2(s, s * .93); c.add_child(l); return c
+	var l := UI.label(ch.to_upper(), int(s * .58), UI.INK, UI.bold()); l.size.x = s; UI.mid(l, s * .485); c.add_child(l); return c
 
 # ------------------------------------------------------------------ the story
 const STORY := [["home", "Once, every word in the world lived in one great book: the Storybook of Life."], ["storm", "Then came a storm called Rift. It tore the page, and stole the words away."], ["blank", "With every stolen word, the world lost its magic, its people, and its colour."], ["name", "Rift even stole your name."], ["go", "But you still have your brave heart, and your loyal wolf. Turn the page, and win the words back!"]]
@@ -185,7 +186,7 @@ func _shop() -> void:
 		if tab == 3 and i > 0: ph.material = _tint(it[3])
 		var bw := 214.0; var bx := w - 60 - bw
 		var l := _text(label, Rect2(64 + pw, y + (4.0 if sub != "" else 0.0), bx - pw - 78, rh * (.38 if sub != "" else .95)), 48, UI.INK, UI.bold(), 0, p); l.horizontal_alignment = HORIZONTAL_ALIGNMENT_LEFT
-		if sub == "": UI.mid(l, y + rh * .5)
+		if sub == "": UI.mid(l, y + rh * .5 - 4)
 		if sub != "":
 			var s := _text(sub, Rect2(64 + pw, y + rh * .40, bx - pw - 78, rh * .58), 36, UI.INK, null, 0, p, true); s.horizontal_alignment = HORIZONTAL_ALIGNMENT_LEFT; s.vertical_alignment = VERTICAL_ALIGNMENT_TOP; s.add_theme_constant_override("line_spacing", -6)
 		var bh := minf(100.0, rh - 14)
@@ -229,7 +230,7 @@ func _camp() -> void:
 	var per := 9; var s := minf(88.0, (w - 140) / per); var n := mini(bag.size(), 18); var rows := ceili(n / float(per)); var grow: bool = Save.d.wolf < 2
 	var h := 210.0 + rows * s + 30 + (66 if grow else 0) + 150 + 124 + 74; var p := UI.panel(Vector2(w, h)); _put(p, 16 if port else a.end.x - w, a.end.y - h if port else maxf(a.position.y + 120, (vs.y - h) * .5 + 30))
 	_text(c.boss + " is on the next page", Rect2(80, 66, w - 160, 70), 54, UI.INK, UI.bold(), 0, p)
-	_text("The letters you won" if bag.size() else "You caught no creatures, but your satchel still holds everyday letters", Rect2(80, 136, w - 160, 50), 36, UI.INK, null, 0, p)
+	_text("The letters you won" if bag.size() else "No creatures this time, but you still have everyday letters", Rect2(80, 136, w - 160, 50), 36, UI.INK, null, 0, p)
 	var y := 206.0
 	for i in n:
 		var row := i / per; var cnt := mini(per, n - row * per)
@@ -249,14 +250,19 @@ func _book() -> void:
 	_paper(); _backbtn(func(): _leave()); var found: int = Save.d.book.size()
 	_text("Creature Book", Rect2(a.position.x + 130, a.position.y + 2, a.size.x - 260, 74), 58, UI.INK, UI.TITLE); _text("%d of %d" % [found, Data.TOTAL_CREATURES], Rect2(a.position.x + 130, a.position.y + 74, a.size.x - 260, 44), 36)
 	var top := a.position.y + 140; var H := a.end.y - top; var cols := 4 if port else 7; var rh := H / (5.0 if port else 3.0)
+	var fs := 32      # one size for all, small enough for the longest word
+	for w in Data.ORDER: for n in Data.w(w).creatures: for part in n.split(" "):
+		while UI.bold().get_string_size(part, HORIZONTAL_ALIGNMENT_LEFT, -1, fs).x > a.size.x / cols - 12: fs -= 1
 	for i in 5:
 		var w: String = Data.ORDER[i]; var c := Data.w(w)
 		for k in 4:
 			var key := "%s_%d" % [w, k]; var got: bool = Save.d.book.has(key); var cw := a.size.x / cols; var j := i * 4 + k; var px := a.position.x + (j % cols) * cw + (cw * .5 if not port and j >= 14 else 0.0); var py := top + (j / cols) * rh
-			var pn := UI.panel(Vector2(cw - 10, rh - 10) / .6, "panel"); pn.scale = Vector2(.6, .6); pn.mouse_filter = MOUSE_FILTER_IGNORE; _put(pn, px + 5, py)
-			var s := rh - 108; var pic := UI.pic(Data.tex(w, "cr_%d" % k), Vector2(cw - 60, s)); _put(pic, px + 30, py + 26)
+			var ph := rh - 82.0; var pn := UI.panel(Vector2(cw - 10, ph) / .6, "panel"); pn.scale = Vector2(.6, .6); pn.mouse_filter = MOUSE_FILTER_IGNORE; _put(pn, px + 5, py)
+			var pic := UI.pic(Data.tex(w, "cr_%d" % k), Vector2(cw - 72, ph - 72)); _put(pic, px + 36, py + 34)
 			if not got: pic.modulate = Color(.30, .20, .24, .22)
-			_text(c.creatures[k] + ("  ×%d" % Save.d.book[key] if got and int(Save.d.book[key]) > 1 else "") if got else "?", Rect2(px + 30, py + rh - 86, cw - 60, 44), 32, UI.INK, UI.bold())
+			# the name stands under its card, where long ones have room for two lines
+			var nl := _text(c.creatures[k] if got else "?", Rect2(px + 4, py + ph - 2, cw - 8, 68), fs, UI.INK, UI.bold(), 0, self, true); nl.vertical_alignment = VERTICAL_ALIGNMENT_TOP; nl.add_theme_constant_override("line_spacing", -7)
+			if got and int(Save.d.book[key]) > 1: _text("×%d" % Save.d.book[key], Rect2(px + cw - 130, py + 36, 84, 44), 32, UI.CORAL, UI.bold(), 14).horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
 
 # ------------------------------------------------------------------ settings
 func _settings() -> void:
@@ -266,16 +272,15 @@ func _settings() -> void:
 	_put(UI.panel(Vector2(w, rh * 7 + 230)), x, y - 10); x += 58; w -= 116; y += 50
 	for r in rows:
 		var on: bool = Save.d[r[1]] > .01
-		var l := _text(r[0], Rect2(x + 10, y, w - 300, rh * .9), 50, UI.INK, UI.bold()); l.horizontal_alignment = HORIZONTAL_ALIGNMENT_LEFT
+		var l := _text(r[0], Rect2(x + 10, y, w - 300, rh * .9), 50, UI.INK, UI.bold(), 0, self, false, y + (rh - 24) * .47); l.horizontal_alignment = HORIZONTAL_ALIGNMENT_LEFT
 		_put(UI.button("On" if on else "Off", "gold" if on else "cream", Vector2(230, rh - 24), func(): Save.d[r[1]] = 0.0 if on else 1.0; Save.put(); rebuild(), 48), x + w - 240, y); y += rh
-	var cl := _text("Challenge", Rect2(x + 10, y, w - 300, rh * .62), 50, UI.INK, UI.bold()); cl.horizontal_alignment = HORIZONTAL_ALIGNMENT_LEFT
-	var cs := _text(chosen(), Rect2(x + 10, y + rh * .5, w - 290, rh * .4), 32); cs.horizontal_alignment = HORIZONTAL_ALIGNMENT_LEFT
+	var cl := _text("Challenge: " + chosen(), Rect2(x + 10, y, w - 300, rh * .9), 50, UI.INK, UI.bold(), 0, self, false, y + (rh - 24) * .47); cl.horizontal_alignment = HORIZONTAL_ALIGNMENT_LEFT
 	_put(UI.button("Change", "teal", Vector2(230, rh - 24), func(): main.go("challenge", {from = "settings"}), 44), x + w - 240, y); y += rh
-	var hl := _text("How to play", Rect2(x + 10, y, w - 300, rh * .9), 50, UI.INK, UI.bold()); hl.horizontal_alignment = HORIZONTAL_ALIGNMENT_LEFT
+	var hl := _text("How to play", Rect2(x + 10, y, w - 300, rh * .9), 50, UI.INK, UI.bold(), 0, self, false, y + (rh - 24) * .47); hl.horizontal_alignment = HORIZONTAL_ALIGNMENT_LEFT
 	_put(UI.button("Read", "teal", Vector2(230, rh - 24), func(): main.go("help", {from = "settings"}), 44), x + w - 240, y); y += rh
-	var nm := _text("Hero: " + (Save.d.name.capitalize() if Save.d.name != "" else "not named yet"), Rect2(x + 10, y, w - 300, rh * .9), 50, UI.INK, UI.bold()); nm.horizontal_alignment = HORIZONTAL_ALIGNMENT_LEFT
+	var nm := _text("Hero: " + (Save.d.name.capitalize() if Save.d.name != "" else "not named yet"), Rect2(x + 10, y, w - 300, rh * .9), 50, UI.INK, UI.bold(), 0, self, false, y + (rh - 24) * .47); nm.horizontal_alignment = HORIZONTAL_ALIGNMENT_LEFT
 	_put(UI.button("Change", "teal", Vector2(230, rh - 24), func(): main.go("name", {from = "settings"}), 44), x + w - 240, y); y += rh
-	var cr := _text("Credits", Rect2(x + 10, y, w - 300, rh * .9), 50, UI.INK, UI.bold()); cr.horizontal_alignment = HORIZONTAL_ALIGNMENT_LEFT
+	var cr := _text("Credits", Rect2(x + 10, y, w - 300, rh * .9), 50, UI.INK, UI.bold(), 0, self, false, y + (rh - 24) * .47); cr.horizontal_alignment = HORIZONTAL_ALIGNMENT_LEFT
 	_put(UI.button("Read", "teal", Vector2(230, rh - 24), func(): main.go("credits"), 44), x + w - 240, y); y += rh + 6
 	var sure: bool = get_meta("sure", false)
 	_put(UI.button("Tap again to erase everything" if sure else "Start the story again", "coral" if sure else "brown", Vector2(w, 120), func():
@@ -357,8 +362,8 @@ func _result() -> void:
 	for i in best.length():
 		var t := _tile(best[i], s); _put(t, (w - s * best.length()) * .5 + i * s, y + 48, p); if born: UI.pop(t, .2, .35, .5 + i * .06)
 	y += 170
-	_put(UI.icon("coin", 76), w * .5 - 240, y, p); _text("+%d" % data.get("coins", 0), Rect2(w * .5 - 156, y, 120, 76), 50, UI.INK, UI.bold(), 0, p)
-	_put(UI.icon("star", 76), w * .5 + 10, y, p); _text("Level %d" % Save.level(), Rect2(w * .5 + 92, y, 190, 76), 46, UI.INK, UI.bold(), 0, p)
+	_put(UI.icon("coin", 76), w * .5 - 240, y, p); _text("+%d" % data.get("coins", 0), Rect2(w * .5 - 156, y, 120, 76), 50, UI.INK, UI.bold(), 0, p, false, y + 36)
+	_put(UI.icon("star", 76), w * .5 + 10, y, p); _text("Level %d" % Save.level(), Rect2(w * .5 + 92, y, 190, 76), 46, UI.INK, UI.bold(), 0, p, false, y + 36)
 	var sp := Save.level_span(); var f := clampf((Save.d.xp - sp.x) / (sp.y - sp.x), 0, 1); y += 96
 	var bar := Control.new(); bar.mouse_filter = MOUSE_FILTER_IGNORE; _put(bar, 110, y, p); bar.draw.connect(func(): bar.draw_line(Vector2(0, 14), Vector2(w - 220, 14), UI.INK, 30, true); bar.draw_line(Vector2(0, 14), Vector2(w - 220, 14), Color("efdcc0"), 20, true); bar.draw_line(Vector2(0, 14), Vector2((w - 220) * f, 14), Color("e8a92c"), 20, true))
 	if data.get("up", false): _text("Level up!" + (" You have a new heart!" if Save.level() in [3, 6] else ""), Rect2(80, y + 40, w - 160, 50), 38, UI.CORAL, UI.bold(), 0, p)
@@ -391,11 +396,11 @@ func _words() -> void:
 	var log: Array = data.get("log", []); _coins()
 	var w := vs.x - 32 if port else minf(980.0, vs.x * .60); var h := a.size.y * (.66 if port else 1.0) - (0.0 if port else 110.0)
 	var p := UI.panel(Vector2(w, h)); _put(p, 16 if port else a.end.x - w, a.end.y - h)
-	_text("The words you threw", Rect2(80, 34, w - 160, 74), 56, UI.INK, UI.TITLE, 0, p)
+	_text("The words you threw", Rect2(80, 44, w - 160, 74), 56, UI.INK, UI.TITLE, 0, p)
 	var tot := 0.0
 	for l in log: tot += l[1]
-	_text("%d words hit %s for %s altogether" % [log.size(), Data.w(data.world).boss, amount(tot)], Rect2(80, 104, w - 160, 44), 34, UI.INK, null, 0, p)
-	var y0 := 158.0; var foot := 176.0; var rh := 128.0; var per := maxi(2, int((h - y0 - foot) / rh)); rh = (h - y0 - foot) / per
+	_text("%d words hit %s for %s altogether" % [log.size(), Data.w(data.world).boss, amount(tot)], Rect2(80, 112, w - 160, 44), 34, UI.INK, null, 0, p)
+	var y0 := 166.0; var foot := 176.0; var rh := 128.0; var per := maxi(2, int((h - y0 - foot) / rh)); rh = (h - y0 - foot) / per
 	var pages := maxi(1, ceili(log.size() / float(per))); step = clampi(step, 0, pages - 1)
 	if not has_meta("mean"): set_meta("mean", Words.meanings(log.map(func(l): return l[0])))
 	var mean: Dictionary = get_meta("mean"); var top := 0.0
@@ -413,7 +418,7 @@ func _words() -> void:
 	if pages > 1:
 		var bk := UI.round_btn("i_back", 118, func(): step -= 1; rebuild()); bk.disabled = step == 0; _put(bk, 60, h - 162, p)
 		var fw := UI.round_btn("i_play", 118, func(): step += 1; rebuild()); fw.disabled = step >= pages - 1; _put(fw, 260, h - 162, p)
-		_text("%d/%d" % [step + 1, pages], Rect2(180, h - 162, 78, 110), 36, UI.INK, UI.bold(), 0, p)
+		_text("%d/%d" % [step + 1, pages], Rect2(180, h - 162, 78, 110), 36, UI.INK, UI.bold(), 0, p, false, h - 106)
 	var nx := 400.0 if pages > 1 else 65.0
 	_put(UI.button("Next page", "gold", Vector2(w - nx - 65, 126), func(): main.go("ending", data) if data.world == "rift" else main.go("map"), 52), nx, h - 168, p)
 
