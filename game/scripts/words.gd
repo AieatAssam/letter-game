@@ -53,12 +53,17 @@ func hint(letters: Array, used: Dictionary, world: String) -> String:
 		if p > bp: bp = p; best = w
 	return best
 
-func drop(kind: int, rng: RandomNumberGenerator) -> Array:
-	var pick := func(s: String) -> String: return s[rng.randi() % s.length()]
-	match kind:
-		0: return [pick.call(COMMON_L), pick.call("aeiou" if rng.randf() < .4 else COMMON_L)]
-		1: return [pick.call(COMMON_L), pick.call(COMMON_L), pick.call(MID_L)]
-	return [pick.call(COMMON_L), pick.call(COMMON_L), pick.call(MID_L), pick.call(RARE_L)]
+## The letters a creature drops, as places in the word it guarded: a vowel, a surprise, and the strongest one or two from bigger creatures.
+func drop(kind: int, w: String, rng: RandomNumberGenerator) -> Array:
+	w = w.to_lower(); var left := range(w.length()); var out := []
+	for i in left: var j := rng.randi() % left.size(); var t: int = left[i]; left[i] = left[j]; left[j] = t      # ties fall differently each time
+	for k in kind:
+		var best: int = left[0]
+		for i in left: if VAL.get(w[i], 1) > VAL.get(w[best], 1): best = i
+		out.append(best); left.erase(best)
+	for i in left: if w[i] in "aeiou": out.append(i); left.erase(i); break
+	while left.size() and out.size() < kind + 2: out.append(left.pop_back())
+	out.sort(); return out
 
 ## A short meaning, or nothing if neither dictionary has one. The file is only read while a page needs it.
 func meanings(ws: Array) -> Dictionary:

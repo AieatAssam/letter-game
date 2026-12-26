@@ -23,8 +23,7 @@ func _text(t: String, r: Rect2, fs: int, col := UI.INK, f: Font = null, out := 0
 	return l
 func _backbtn(cb: Callable) -> void: _put(UI.round_btn("i_back", 118, cb), a.position.x, a.position.y)
 func _coins() -> void:
-	_put(UI.icon("coin", 88), a.end.x - 230, a.position.y + 12)
-	var l := _text(str(Save.d.coins), Rect2(a.end.x - 134, a.position.y + 8, 134, 92), 62, UI.CREAM, UI.bold(), 18); l.horizontal_alignment = HORIZONTAL_ALIGNMENT_LEFT
+	UI.coins(self, a.end.x - 6, a.position.y + 56, Save.d.coins)
 
 # ------------------------------------------------------------------ title
 func _title() -> void:
@@ -123,7 +122,7 @@ func _next_story() -> void:
 # ------------------------------------------------------------------ the map: five pages of the storybook
 func _map() -> void:
 	_paper(); _backbtn(func(): main.go("title")); _coins()
-	_text("The Storybook of Life", Rect2(a.position.x + 130, a.position.y + 6, a.size.x - 380, 100), 58, UI.INK, UI.TITLE)
+	_text("The Storybook of Life", Rect2(a.position.x + 130, a.position.y + 6, a.size.x - 440, 100), 58, UI.INK, UI.TITLE)
 	var cw := minf(a.size.x, 820.0); _put(UI.button("Challenge: " + chosen(), "teal", Vector2(cw, 100), func(): main.go("challenge", {from = "map"}), 40), (vs.x - cw) * .5, a.position.y + 128)
 	var top := a.position.y + 246; var H := a.end.y - top; var n := 5; var g := 18.0
 	for i in n:
@@ -433,7 +432,7 @@ func _help() -> void:
 	if over: _fade(.7)
 	else: _paper()
 	var pages := [
-		["Running", [["arrow", 0.0, "Swipe up to jump low things and rips in the path."], ["arrow", PI, "Swipe down to slide under things that hang."], ["arrow", PI * .5, "Swipe sideways to step round tall things."], ["i_paw", 0.0, "Creatures carry stolen words. Swipe the arrows they show to win a word and its letters."]]],
+		["Running", [["arrow", 0.0, "Swipe up to jump low things and rips in the path."], ["arrow", PI, "Swipe down to slide under things that hang."], ["arrow", PI * .5, "Swipe sideways to step round tall things."], ["i_paw", 0.0, "Creatures carry stolen words. Swipe the arrows they show to win the word back, and some of its letters."]]],
 		["Boss fights", [["i_up", 0.0, "Tap letters to spell a word, then swipe up to throw it. Longer and rarer words hit harder."], ["i_shuffle", 0.0, "Mixes your letters up, so you can see new words."], ["i_howl", 0.0, HOWL[0] + " " + HOWL[1] + " " + howls()], ["heart", 0.0, "When the purple line is full, the boss strikes. Jump, crouch or step aside. A hit pushes the purple back." + (" Three-letter words only tap, but push it back a lot." if Save.lv("spell") >= 2 else "")]]]]
 	var w := minf(vs.x - 40, 1000.0); var h := minf(a.size.y, 1240.0); var p := UI.panel(Vector2(w, h)); _put(p, (vs.x - w) * .5, (vs.y - h) * .5)
 	var pg: Array = pages[step]; _text(pg[0], Rect2(80, 40, w - 160, 80), 60, UI.INK, UI.TITLE, 0, p)

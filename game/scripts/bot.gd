@@ -9,7 +9,7 @@ func _process(dt: float) -> void:
 		var from := int(a.get("from", "20")); var every := int(a.get("every", "10")); var count := int(a.get("n", "1"))
 		if f >= from and (f - from) % every == 0 and n < count:
 			var me := n; n += 1
-			await RenderingServer.frame_post_draw
+			RenderingServer.force_draw(false)      # draws even when the window is covered
 			get_viewport().get_texture().get_image().save_png("%s_%03d.png" % [a.shot, me])
 			if me + 1 >= count: get_tree().quit()
 	if a.has("bot"): _play()
