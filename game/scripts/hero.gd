@@ -10,6 +10,7 @@ var phase := 0.0
 var cheer := 0.0
 var throw_t := 0.0
 var girl := false
+var bare := false   # cape off, to show the tunic in the wardrobe
 
 func _init() -> void:
 	kind = "hero"
@@ -22,9 +23,9 @@ func _init() -> void:
 	add_part("thigh_r", Vector2(.48, .08), Vector2(.5, .93), M)
 	add_part("farm_l", Vector2(.5, .06), Vector2(.5, .85), M)
 	add_part("farm_r", Vector2(.5, .06), Vector2(.5, .85), M)
-	add_part("uarm_l", Vector2(.62, .14), Vector2(.42, .86), M)
-	add_part("uarm_r", Vector2(.38, .14), Vector2(.58, .86), M)
-	add_part("torso", Vector2(.5, .06), Vector2(.5, .82), M)
+	add_part("uarm_l", Vector2(.62, .14), Vector2(.42, .86), M, {keep = 1.0})
+	add_part("uarm_r", Vector2(.38, .14), Vector2(.58, .86), M, {keep = 1.0})
+	add_part("torso", Vector2(.5, .06), Vector2(.5, .82), M, {keep = 1.0})      # the tunic never loses its colour either
 	add_part("satchel", Vector2(.5, .05), Vector2(.5, .95), M * .82)
 	add_part("head", Vector2(.5, .93), Vector2(.5, .1), M)
 	add_part("plait", Vector2(.5, .74), Vector2(.5, .1), M, {plait = 1.0})      # the girl's plait again, in front of the cape
@@ -40,6 +41,9 @@ func skin(w: String, files := {}) -> void:
 	parts.head.a = Vector2(.5, .74) if girl else Vector2(.5, .93)
 	parts.hat.mi.visible = true
 	super.skin(w, files)
+	if w == "rift":      # the pencil kingdom has a grey tunic: keep the folded paper one, so its colour shows
+		for n in ["torso", "uarm_l", "uarm_r"]:
+			var tx := Data.tex("paper", "hero/" + n); setp(n, "tex", tx); parts[n].size = tx.get_size()
 	parts.plait.mi.visible = girl
 	for c in Data.TUNICS:
 		if c[0] == Save.d.tunic:
@@ -121,7 +125,9 @@ func pose(dt: float) -> void:
 		parts.hat.a = Vector2(.5, 1.0 + hd[0] / (parts.hat.size.y * M * hd[1]))
 		card("hat", N + up * .005, -tilt * .6 + lean * .08, .10, Vector2.ONE * hd[1])
 	bone("satchel", H + up * 0.13 + Vector3(.14, 0, 0) + Vector3(0, sin(phase * 2 + .6) * .014 * r, 0), H + up * -0.13 + Vector3(.17 + sin(phase) * .02 * r, 0, 0), 0.13)
-	bone("cape", N + up * 0.055, N + up * -0.62, 0.10, 1.0 + .16 * run)
+	bone("cape", N + up * 0.055, N + up * lerpf(-.47, -.62, run), 0.10,      # standing still, the cape stops above the skirt of the tunic
+		 1.0 + .16 * run)
+	show_part("cape", not bare)
 	var gust := 0.5 + 0.5 * sin(t * 0.9)
 	setp("cape", "wind", Vector3(-lerpf(.10, .50 + .10 * gust, run) - lean * .25, lerpf(.02, .34 + .05 * gust, run) - clampf(vy * .03, -.16, .12) - slide * .22, lerpf(.02, .30, run)))
 	setp("cape", "flutter", lerpf(.035, .105, run))
