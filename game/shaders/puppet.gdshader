@@ -44,8 +44,8 @@ void fragment() {
 	vec4 c = texture(tex, UV);
 	vec3 col = c.rgb;
 	float l = dot(col, vec3(0.3, 0.59, 0.11));
-	float cloth_mask = smoothstep(0.02, 0.12, min(col.g, col.b) - col.r); // the teal of the tunic, never the leather belt
-	col = mix(col, tint.rgb * (l * 2.7), tint_amt * cloth_mask);
+	float cloth_mask = smoothstep(0.04, 0.22, (min(col.g, col.b) - col.r) / max(max(col.g, col.b), 0.004)); // the teal of the tunic, light or in shadow, never the leather belt
+	col = mix(col, min(tint.rgb * (l * 7.5), vec3(1.0)), tint_amt * cloth_mask);
 	col *= 1.0 + shade;
 	col = mix(rob(col, mix(0.35, 1.0, lvl)), col, max(keep, 0.55));
 	col = mix(col, vec3(1.0), flash);

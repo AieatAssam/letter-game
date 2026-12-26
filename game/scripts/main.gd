@@ -24,6 +24,7 @@ func _ready() -> void:
 	if args.has("girl"): Save.d.girl = true
 	for k in ["run_lv", "spell_lv"]: if args.has(k): Save.d[k] = int(args[k])
 	if args.has("bot") or args.has("shot"): bot = load("res://scripts/bot.gd").new(); add_child(bot)
+	if args.has("texts"): add_child(load("res://scripts/text_check.gd").new())
 	world = args.get("world", "paper")
 	match args.get("go", "title"):
 		"run": run(world)
