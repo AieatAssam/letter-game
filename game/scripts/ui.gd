@@ -71,14 +71,19 @@ static func ribbon(text: String, w: float, fs := 0) -> Control:
 	var c := Control.new(); c.size = Vector2(w, h); c.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	c.add_child(pic(tx("ribbon"), c.size))
 	var l := label(text, fs if fs > 0 else int(h * .40), CREAM, bold())
-	l.position = Vector2(w * .12, h * .1); l.size = Vector2(w * .76, h * .68); c.add_child(l); fit(l, w * .74)
+	l.position.x = w * .12; c.add_child(l); fit(l, w * .74); l.size.x = w * .76; mid(l, h * .442)
 	return c
 ## Put one line of text so that the eye sees it centred on cy. A Label centres the whole line box, which
 ## leaves these letters about a tenth of their size too high.
 static func mid(l: Label, cy: float) -> void:
+	var h: float = l.get_theme_font("font").get_height(l.get_theme_font_size("font_size"))
+	l.vertical_alignment = VERTICAL_ALIGNMENT_TOP; l.size.y = h; l.position.y = roundf(cy - eye(l, h))
+## Where the eye sees the middle of a line that a Label has centred in a box of height h.
+static func eye(l: Label, h: float) -> float:
 	var f := l.get_theme_font("font"); var s := l.get_theme_font_size("font_size")
-	var up := .335 if l.text == l.text.to_upper() else .29      # half a capital, or a little less when tails hang below
-	l.vertical_alignment = VERTICAL_ALIGNMENT_TOP; l.size.y = f.get_height(s); l.position.y = roundf(cy + up * s - f.get_ascent(s))
+	var up := .335      # half a capital, or a little less when tails hang below
+	for ch in "gjpqy,": if ch in l.text: up = .30
+	return (h - f.get_height(s)) * .5 + f.get_ascent(s) - up * s
 ## A coin and a number that grows to the left, so it never reaches what stands to its right.
 static func coins(par: Control, right: float, cy: float, n: int) -> Label:
 	var l := label("", 60, CREAM, bold(), 18, INK); l.set_meta("at", Vector2(right, cy)); l.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT

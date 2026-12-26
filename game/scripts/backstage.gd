@@ -8,7 +8,7 @@ func start(w: String) -> void:
 		var b := stage.blob(.86 if p == hero else .70, .50 if p == hero else 1.05, .50); b.position.y = .016; stage.add_child(b); p.set_meta("blob", b)
 	stage.advance(0, 6.0)
 func dress() -> void: hero.skin(world); wolf.skin(world)
-func pose_for(k: String) -> void: mode = k; dress()
+func pose_for(k: String) -> void: mode = k; hero.bare = false; dress()
 func _process(d: float) -> void:
 	var dt := minf(d, .05) if not Main.args.has("fixed") else 1 / 60.0
 	var moving := mode == "title"

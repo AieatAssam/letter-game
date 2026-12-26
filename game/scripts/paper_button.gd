@@ -19,7 +19,7 @@ func make(text: String, style: String, sz: Vector2, fs: int, ic := "") -> void:
 	var ix := 0.0
 	if ic != "":
 		pic = UI.icon(ic, sz.y * .56); ix = sz.y * .62; face.add_child(pic)
-	lab = UI.label(text, fs, UI.INK if dark else UI.CREAM, UI.bold())
+	lab = UI.label(text, mini(fs, int(sz.y * .52)), UI.INK if dark else UI.CREAM, UI.bold())
 	face.add_child(lab); lab.size.x = sz.x - ix - sz.y * .5; lab.position = Vector2(sz.y * .25 + ix, 0)
 	var cy := (sz.y - 11 * k) * .5      # the middle of the paper face, above its shadow
 	UI.fit(lab, sz.x - ix - sz.y * .5); UI.mid(lab, cy)

@@ -491,7 +491,7 @@ func _tut_show() -> void:
 	tut_box = Control.new(); hud.add_child(tut_box)
 	var l := UI.label(tut[0][2], 66, UI.INK, UI.bold()); var w := minf(vs.x - 80, 820)
 	var p := UI.panel(Vector2(w, 190)); p.mouse_filter = Control.MOUSE_FILTER_IGNORE; p.position = Vector2((vs.x - w) * .5, vs.y * .24); tut_box.add_child(p)
-	l.size = Vector2(w, 176); p.add_child(l); UI.fit(l, w - 130); UI.pop(p)
+	p.add_child(l); UI.fit(l, w - 190); l.size.x = w; UI.mid(l, 91); UI.pop(p)
 	var a := UI.icon("arrow", 220); var d := Vector2(tut[0][1]); a.pivot_offset = Vector2(110, 110); a.rotation = d.angle() + PI * .5
 	var c := Vector2(vs.x * .5 - 110, vs.y * .24 + 250); a.position = c; tut_box.add_child(a)
 	var tw := a.create_tween().set_loops()
@@ -536,7 +536,7 @@ func _bump(n: Control, s := 1.25) -> void:
 func _say(t: String, secs: float, dark := false) -> void:
 	var vs := get_viewport().get_visible_rect().size; var w := minf(vs.x - 70, 860)
 	var p := UI.panel(Vector2(w, 180), "panel_dark" if dark else "panel"); p.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	var l := UI.label(t, 58, UI.CREAM if dark else UI.INK, UI.bold()); l.size = Vector2(w, 166); p.add_child(l); UI.fit(l, w - 130)
+	var l := UI.label(t, 58, UI.CREAM if dark else UI.INK, UI.bold()); p.add_child(l); UI.fit(l, w - 190); l.size.x = w; UI.mid(l, 86)
 	if is_instance_valid(said): said.queue_free()
 	said = p
 	p.position = Vector2((vs.x - w) * .5, UI.safe(get_viewport()).position.y + (350 if is_instance_valid(word_c) else 130)); hud.add_child(p); UI.pop(p)
