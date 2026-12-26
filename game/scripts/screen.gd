@@ -1,7 +1,7 @@
 class_name Screen extends Control
 var kind := "title"; var data := {}; var main: Main
 var vs := Vector2.ZERO; var a := Rect2(); var port := true; var born := true
-var tab := 0; var typed := ""; var step := int(Main.args.get("step", "0")); var scroll := 0.0
+var tab := int(Main.args.get("tab", "0")); var typed := ""; var step := int(Main.args.get("step", "0")); var scroll := 0.0
 func _ready() -> void:
 	set_anchors_preset(PRESET_FULL_RECT); mouse_filter = MOUSE_FILTER_IGNORE if kind in ["title"] else MOUSE_FILTER_STOP
 	if kind == "name": typed = Save.d.name
@@ -164,13 +164,14 @@ func _challenge() -> void:
 
 # ------------------------------------------------------------------ wardrobe and wolf
 func _shop() -> void:
+	if main.back: main.back.hero.bare = tab == 3
 	_backbtn(func(): _leave()); _coins()
 	var w := vs.x - 32 if port else minf(860.0, vs.x * .56); var h := a.size.y * .56 if port else a.size.y - 130.0
 	var p := UI.panel(Vector2(w, h)); _put(p, 16 if port else a.end.x - w, a.end.y - h)
 	var tabs := [["Wolf", "i_paw"], ["Hats", "i_cape"], ["Capes", "i_cape"], ["Tunic", "i_cape"]]; var tw := (w - 90) / 4.0
 	for i in 4:
-		var b := UI.button(tabs[i][0], "gold" if tab == i else "cream", Vector2(tw - 8, 106), func(): tab = i; rebuild(), 42); _put(b, 45 + i * tw, 42, p)
-	var y := 168.0; var list: Array = [Data.WOLF, Data.HATS, Data.CAPES, Data.TUNICS][tab]; var rh := minf(210.0, (h - y - 40) / list.size())
+		var b := UI.button(tabs[i][0], "gold" if tab == i else "cream", Vector2(tw - 8, 106), func(): tab = i; rebuild(), 42); _put(b, 45 + i * tw, 52, p)
+	var y := 172.0; var list: Array = [Data.WOLF, Data.HATS, Data.CAPES, Data.TUNICS][tab]; var rh := minf(210.0, (h - y - 58) / list.size())
 	for i in list.size():
 		var it: Array = list[i]
 		var own: bool; var on: bool; var cost: int; var label := ""; var tex: Texture2D; var sub := ""
@@ -184,6 +185,7 @@ func _shop() -> void:
 		if tab == 3 and i > 0: ph.material = _tint(it[3])
 		var bw := 214.0; var bx := w - 60 - bw
 		var l := _text(label, Rect2(64 + pw, y + (4.0 if sub != "" else 0.0), bx - pw - 78, rh * (.38 if sub != "" else .95)), 48, UI.INK, UI.bold(), 0, p); l.horizontal_alignment = HORIZONTAL_ALIGNMENT_LEFT
+		if sub == "": UI.mid(l, y + rh * .5)
 		if sub != "":
 			var s := _text(sub, Rect2(64 + pw, y + rh * .40, bx - pw - 78, rh * .58), 36, UI.INK, null, 0, p, true); s.horizontal_alignment = HORIZONTAL_ALIGNMENT_LEFT; s.vertical_alignment = VERTICAL_ALIGNMENT_TOP; s.add_theme_constant_override("line_spacing", -6)
 		var bh := minf(100.0, rh - 14)
