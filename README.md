@@ -53,13 +53,13 @@ For an App Store build, run `sh tools/store_build.sh ios PROFILE` with the App S
 
 ## Releases
 
-Every push to `main` builds and publishes a release. Versions are `vYYYY.M.D.N`, where N restarts each day. The `testflight` job needs these repository secrets: `APPLE_CERTS_P12`, `APPLE_CERTS_PASSWORD`, `APPLE_IOS_PROFILE`, `ASC_KEY_P8`, `ASC_KEY_ID` and `ASC_ISSUER_ID`.
+Every push to `main` builds and publishes a release. Versions are `vYYYY.M.D.N`, where N restarts each day. The `testflight` job needs these repository secrets: `APPLE_CERTS_P12`, `APPLE_CERTS_PASSWORD`, `APPLE_IOS_PROFILE`, `ASC_KEY_P8`, `ASC_KEY_ID` and `ASC_ISSUER_ID`. [store/README.md](store/README.md) says what goes in each, and holds everything for the App Store page.
 
 ## Tests
 
 `sh tools/verify.sh` lets a robot play all five worlds and their bosses without drawing anything. `game/scripts/rack_check.gd` checks that every turn has useful words at every level. `game/scripts/swipe_check.gd` checks that one swipe is one move. To watch the robot play, run `godot --path game -- --bot --fresh`.
 
-`tools/shots.sh` takes pictures of any scene, and `tools/flicker.py` looks for flicker between frames. The picture tools need Python with numpy, scipy and Pillow. Set `PYTHON` if it is not your default `python3`.
+`tools/store_shots.sh` retakes the App Store pictures. `tools/shots.sh` takes pictures of any scene, and `tools/flicker.py` looks for flicker between frames. The picture tools need Python with numpy, scipy and Pillow. Set `PYTHON` if it is not your default `python3`.
 
 ## Licence
 
