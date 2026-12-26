@@ -13,7 +13,7 @@ var hp := 8.0; var max_hp := 8.0; var show_hp := 8.0
 var hearts := 3; var max_hearts := 3
 var rng := RandomNumberGenerator.new()
 var tiles: Array = []; var word: Array = []; var bag: Array = []; var used := {}
-var msg_w := 900.0; var state := "intro"; var charge := 0.0; var charge_max := 32.0; var thrown := 0; var best := ""; var best_p := 0
+var msg_w := 900.0; var share := false; var state := "intro"; var charge := 0.0; var charge_max := 32.0; var thrown := 0; var best := ""; var best_p := 0
 var hints := 1; var drag: Tile; var drag_from := Vector2.ZERO; var drag_t := 0.0; var drag_word := false; var dragged := false; var didx := -1
 var ts := 150.0; var slots_y := 0.0; var rack_pos: Array = []; var vs := Vector2.ZERO; var area := Rect2()
 var btn_throw: PaperButton; var btn_wolf: PaperButton; var btn_mix: PaperButton; var msg: Label; var power_l: Label
@@ -181,7 +181,11 @@ func _layout() -> void:
 	msg_w = area.size.x - bs * 3.1 - 60 if wide else vs.x - 60
 	if wide: msg.position = Vector2(area.position.x + bs * 2 + 34, slots_y - bs - 26 + 28)
 	var mp := UI.panel(Vector2.ONE); mp.name = "plate"; mp.show_behind_parent = true; mp.mouse_filter = Control.MOUSE_FILTER_IGNORE; msg.add_child(mp)
-	power_l = UI.label("", 46, UI.CORAL, UI.bold(), 18); power_l.size = Vector2(vs.x - 60, 60); power_l.position = Vector2(30, slots_y - (86.0 if portrait else 66.0)); desk.add_child(power_l)
+	power_l = UI.label("", 46, UI.CORAL, UI.bold(), 18); power_l.size = Vector2(vs.x - 60, 60); power_l.position = Vector2(30, slots_y - 66.0); desk.add_child(power_l)
+	if portrait:      # between the round buttons, on two lines when it is long
+		var x := area.position.x + bs * 2 + 26; power_l.position = Vector2(x, slots_y - bs - 28); power_l.size = Vector2(btn_throw.position.x - 12 - x, bs)
+		power_l.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART; power_l.add_theme_constant_override("line_spacing", -4)
+	share = wide or not portrait
 	# top of the page
 	for k in max_hearts:
 		var h := UI.icon("heart" if k < hearts else "heart_off", 84); h.position = area.position + Vector2(k * 74, 0); box.add_child(h)
@@ -211,7 +215,7 @@ func _place(anim := true) -> void:
 	if ok and Words.weak(w): power_l.text = "A light tap, but it holds back the purple"
 	elif ok:
 		var p := Words.power(w, world)
-		power_l.text = ["", "Good word!", "Strong word!", "", "Mighty word!", "", "", "", "Magic word!"][mini(p, 8)] + ("  Double power here!" if Words.themed(w, world) else "")
+		power_l.text = ["", "Good word!", "Strong word!", "", "Mighty word!", "", "", "", "Magic word!"][mini(p, 8)] + (("\n" if vs.x < vs.y * .95 else "  ") + "Double power here!" if Words.themed(w, world) else "")
 	else: power_l.text = "Already thrown" if used.has(w) else ""
 func _text() -> String:
 	var s := ""
@@ -224,7 +228,7 @@ var _mt: Tween
 func _plate(t: String) -> void:
 	msg.text = t; msg.add_theme_font_size_override("font_size", 46); UI.fit(msg, msg_w - 110); msg.size.x = msg_w
 	var w := msg.get_theme_font("font").get_string_size(t, HORIZONTAL_ALIGNMENT_LEFT, -1, msg.get_theme_font_size("font_size")).x + 110
-	var mp: NinePatchRect = msg.get_node("plate"); mp.scale = Vector2(.6, .6); mp.size = Vector2(w, 112) / .6; mp.position = Vector2((msg.size.x - w) * .5, -20)
+	var mp: NinePatchRect = msg.get_node("plate"); mp.scale = Vector2(.6, .6); mp.size = Vector2(w, 112) / .6; mp.position = Vector2((msg.size.x - w) * .5, UI.eye(msg, msg.size.y) - 54)
 func _msg(t: String, secs := 2.0) -> void:
 	_plate(t); if _mt: _mt.kill()
 	_mt = msg.create_tween(); _mt.tween_property(msg, "modulate:a", 1.0, .15); _mt.tween_interval(secs); _mt.tween_property(msg, "modulate:a", 0.0, .3)
@@ -367,7 +371,7 @@ func _hit(p: int, w: String, h: float) -> void:
 	FX.scraps(stage, at, FX.GOLDS if p >= 4 else FX.PAPER, 20 + p * 12, 5.0 + p, .26 + .03 * p, 1.2)
 	var l := UI.label(w.to_upper() + "!", 84 + 10 * mini(p, 6), Color("b9761a") if p >= 4 else UI.CORAL, UI.bold(), 0); UI.fit(l, vs.x - 220)
 	var fw := l.get_theme_font("font").get_string_size(l.text, HORIZONTAL_ALIGNMENT_LEFT, -1, l.get_theme_font_size("font_size")).x; l.size = Vector2(fw + 110, 150); l.pivot_offset = l.size * .5
-	var mp := UI.panel(l.size / .6); mp.scale = Vector2(.6, .6); mp.show_behind_parent = true; mp.mouse_filter = Control.MOUSE_FILTER_IGNORE; l.add_child(mp)
+	var mp := UI.panel(l.size / .6); mp.scale = Vector2(.6, .6); mp.position.y = UI.eye(l, 150) - 73; mp.show_behind_parent = true; mp.mouse_filter = Control.MOUSE_FILTER_IGNORE; l.add_child(mp)
 	var sp := stage.cam.unproject_position(bhome + Vector3(0, bh * .26, .8)); l.position = Vector2((vs.x - l.size.x) * .5, sp.y - 90); hud.add_child(l); UI.pop(l, .3, .3); l.rotation = rng.randf_range(-.05, .05)
 	var tw := l.create_tween(); tw.tween_interval(.75); tw.tween_property(l, "position:y", l.position.y - 130, .4); tw.parallel().tween_property(l, "modulate:a", 0.0, .4); tw.tween_callback(l.queue_free)
 	stage.wave_to(_tint(hp / max_hp), 1.0)
@@ -588,6 +592,7 @@ func _check_name() -> void:
 func _process(d: float) -> void:
 	var dt := minf(d, .05) if not Main.args.has("fixed") else 1 / 60.0
 	time += dt; stage.advance(dt, 0.0)
+	power_l.modulate.a = 1.0 - msg.modulate.a if share else 1.0      # a message in the same place takes its turn
 	knock = maxf(0, knock - dt * 3.2); flash = maxf(0, flash - dt * 4.5); inv = maxf(0, inv - dt)
 	x = lerpf(x, lane * LANE, 1.0 - exp(-dt * 16.0))
 	if vy != 0 or y > 0:
