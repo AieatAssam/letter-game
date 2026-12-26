@@ -13,7 +13,7 @@ var hp := 8.0; var max_hp := 8.0; var show_hp := 8.0
 var hearts := 3; var max_hearts := 3
 var rng := RandomNumberGenerator.new()
 var tiles: Array = []; var word: Array = []; var bag: Array = []; var used := {}
-var msg_w := 900.0; var state := "intro"; var charge := 0.0; var charge_max := 32.0; var thrown := 0; var best := ""; var best_p := 0
+var msg_w := 900.0; var share := false; var state := "intro"; var charge := 0.0; var charge_max := 32.0; var thrown := 0; var best := ""; var best_p := 0
 var hints := 1; var drag: Tile; var drag_from := Vector2.ZERO; var drag_t := 0.0; var drag_word := false; var dragged := false; var didx := -1
 var ts := 150.0; var slots_y := 0.0; var rack_pos: Array = []; var vs := Vector2.ZERO; var area := Rect2()
 var btn_throw: PaperButton; var btn_wolf: PaperButton; var btn_mix: PaperButton; var msg: Label; var power_l: Label
@@ -181,7 +181,11 @@ func _layout() -> void:
 	msg_w = area.size.x - bs * 3.1 - 60 if wide else vs.x - 60
 	if wide: msg.position = Vector2(area.position.x + bs * 2 + 34, slots_y - bs - 26 + 28)
 	var mp := UI.panel(Vector2.ONE); mp.name = "plate"; mp.show_behind_parent = true; mp.mouse_filter = Control.MOUSE_FILTER_IGNORE; msg.add_child(mp)
-	power_l = UI.label("", 46, UI.CORAL, UI.bold(), 18); power_l.size = Vector2(vs.x - 60, 60); power_l.position = Vector2(30, slots_y - (86.0 if portrait else 66.0)); desk.add_child(power_l)
+	power_l = UI.label("", 46, UI.CORAL, UI.bold(), 18); power_l.size = Vector2(vs.x - 60, 60); power_l.position = Vector2(30, slots_y - 66.0); desk.add_child(power_l)
+	if portrait:      # between the round buttons, on two lines when it is long
+		var x := area.position.x + bs * 2 + 26; power_l.position = Vector2(x, slots_y - bs - 28); power_l.size = Vector2(btn_throw.position.x - 12 - x, bs)
+		power_l.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART; power_l.add_theme_constant_override("line_spacing", -4)
+	share = wide or not portrait
 	# top of the page
 	for k in max_hearts:
 		var h := UI.icon("heart" if k < hearts else "heart_off", 84); h.position = area.position + Vector2(k * 74, 0); box.add_child(h)
@@ -211,7 +215,7 @@ func _place(anim := true) -> void:
 	if ok and Words.weak(w): power_l.text = "A light tap, but it holds back the purple"
 	elif ok:
 		var p := Words.power(w, world)
-		power_l.text = ["", "Good word!", "Strong word!", "", "Mighty word!", "", "", "", "Magic word!"][mini(p, 8)] + ("  Double power here!" if Words.themed(w, world) else "")
+		power_l.text = ["", "Good word!", "Strong word!", "", "Mighty word!", "", "", "", "Magic word!"][mini(p, 8)] + (("\n" if vs.x < vs.y * .95 else "  ") + "Double power here!" if Words.themed(w, world) else "")
 	else: power_l.text = "Already thrown" if used.has(w) else ""
 func _text() -> String:
 	var s := ""
@@ -588,6 +592,7 @@ func _check_name() -> void:
 func _process(d: float) -> void:
 	var dt := minf(d, .05) if not Main.args.has("fixed") else 1 / 60.0
 	time += dt; stage.advance(dt, 0.0)
+	power_l.modulate.a = 1.0 - msg.modulate.a if share else 1.0      # a message in the same place takes its turn
 	knock = maxf(0, knock - dt * 3.2); flash = maxf(0, flash - dt * 4.5); inv = maxf(0, inv - dt)
 	x = lerpf(x, lane * LANE, 1.0 - exp(-dt * 16.0))
 	if vy != 0 or y > 0:
