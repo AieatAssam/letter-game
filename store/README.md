@@ -40,7 +40,7 @@ Do this before adding the secrets in step 7. Uploads fail until the record exist
 | Parental controls, age checks | No | There are none |
 | Made for Kids | No | Choosing it adds stricter rules, and later updates must keep to them even if you change your mind |
 
-"Infrequent" should give 9+. App Store Connect shows the result before you save. Answering "None" would give 4+, but a reviewer who meets a boss could send it back.
+The rating agreed for this app is **9+**, which "Infrequent" should give. App Store Connect shows the result before you save. Do not answer "None": it would give 4+, and a reviewer who meets a boss could send it back.
 
 Outside the Kids category, Apple doesn't allow "for kids", "for children" or anything like it in the name, subtitle, screenshots or description. The listing avoids it.
 
